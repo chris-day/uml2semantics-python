@@ -8,7 +8,7 @@ import re
 from .contract import FACETS, HEADERS
 from .schema import BASE, OPAQUE, RANGES, read_xml, role
 
-log = logging.getLogger("iso20022_tsv")
+log = logging.getLogger("iso20022-tsv")
 CROSS = "Resource Path XmiId EClass Curie Table Row FirstAnnotation LastAnnotation Features".split()
 
 

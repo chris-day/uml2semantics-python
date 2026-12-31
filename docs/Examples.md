@@ -1,5 +1,7 @@
 # Examples – Detailed End‑to‑End Demonstrations
 
+For an ISO 20022 repository, start with the [`iso20022-tsv` worked examples](ISO20022-Examples.md).
+
 This page provides **complete practical examples** showing how TSV inputs are transformed into OWL 2 ontologies using `uml2semantics`.  
 Each example illustrates:
 

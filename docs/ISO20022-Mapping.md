@@ -1,5 +1,7 @@
 # Mapping and coverage
 
+[`iso20022-tsv export`](ISO20022-CLI.md) writes the seven tables below.
+
 Each source object has a single declaration. The XML metamodel describes the
 features to read. Only explicit domain generalizations become parent classes.
 

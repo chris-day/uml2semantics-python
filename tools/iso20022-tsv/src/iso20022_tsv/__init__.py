@@ -12,7 +12,7 @@ from .project import Projection
 from .schema import Schema, role
 from .validate import validate
 
-log = logging.getLogger("iso20022_tsv")
+log = logging.getLogger("iso20022-tsv")
 
 
 def write_json(path, data):

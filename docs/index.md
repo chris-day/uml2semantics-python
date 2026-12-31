@@ -4,6 +4,8 @@ Convert UML-style TSV specifications into OWL 2 ontologies. Model classes,
 properties, enumerations, datatype facets, choice patterns, annotations, and
 property chains, then export RDF/XML, Turtle, JSON-LD, N-Triples, TriG, or N3.
 
+For ISO 20022 repositories, [run `iso20022-tsv`](ISO20022.md) to generate and validate the TSV inputs.
+
 ```mermaid
 flowchart TD
   A["TSV Inputs"] --> B["uml2semantics CLI"]

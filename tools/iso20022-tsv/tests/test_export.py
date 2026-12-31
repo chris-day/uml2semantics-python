@@ -16,15 +16,33 @@ FIX = Path(__file__).parent / "fixtures"
 E = FIX / "model.ecore"
 X = FIX / "sample.xmi"
 ISO = FIX / "currency.xml"
+LAUNCHER = FIX.parents[1] / "bin" / "iso20022-tsv"
 INPUT = ["--ecore", E, "--repository", X]
 
 
 def cli(*args, code=0):
-    env = dict(os.environ, PYTHONPATH=str(FIX.parents[1] / "src"))
-    r = subprocess.run([sys.executable, "-m", "iso20022_tsv", *args], env=env,
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    r = subprocess.run([LAUNCHER, *args], env=env,
                        text=True, capture_output=True)
     assert r.returncode == code, r.stderr
     return r
+
+
+def test_module_entry(tmp_path):
+    env = dict(os.environ, PYTHONPATH=str(FIX.parents[1] / "src"))
+    version = subprocess.check_output([sys.executable, "-m", "iso20022_tsv", "--version"],
+                                      cwd=tmp_path, env=env, text=True)
+    assert version == cli("--version").stdout
+
+
+def test_checkout_command(tmp_path):
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    env["PATH"] = str(LAUNCHER.parent) + os.pathsep + env["PATH"]
+    result = subprocess.run(["iso20022-tsv", "inspect", *INPUT, "--summary-format", "json"],
+                            cwd=tmp_path, env=env, check=True, text=True, capture_output=True)
+    assert json.loads(result.stdout)["objects"] == 20
 
 
 def test_golden(tmp_path):

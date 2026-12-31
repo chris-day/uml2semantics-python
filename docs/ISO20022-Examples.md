@@ -53,10 +53,10 @@ Account has no ChoiceOf cell content.
 
 ```ksh
 print -r -- '{"iso20022":"https://example.org/payments/"}' > "$scratch/prefixes.json"
-python -m iso20022_tsv export --ecore "$models/model.ecore" \
+iso20022-tsv export --ecore "$models/model.ecore" \
   --repository "$models/sample.xmi" --namespace-prefixes "$scratch/prefixes.json" \
   -o "$scratch/payments"
-python -m iso20022_tsv validate --bundle-dir "$scratch/payments" --summary-format json
+iso20022-tsv validate --bundle-dir "$scratch/payments" --summary-format json
 ```
 
 The TSV identifier remains `iso20022:Route`. After substitution the converter
@@ -70,10 +70,10 @@ Allow space for the temporary index and staged bundle.
 
 ```ksh
 local_models=../ecore-fastmcp/models
-python -m iso20022_tsv export -v --ecore "$local_models/ISO20022.ecore" \
+iso20022-tsv export -v --ecore "$local_models/ISO20022.ecore" \
   --repository "$local_models/ISO20022_corpus_draft_v2.4.0.iso20022" \
   --iso4217 "$local_models/ISO-4217.xml" -o "$scratch/draft"
-python -m iso20022_tsv validate --bundle-dir "$scratch/draft"
+iso20022-tsv validate --bundle-dir "$scratch/draft"
 ```
 
 Compare fingerprints before applying the reference totals of 496,896 objects,

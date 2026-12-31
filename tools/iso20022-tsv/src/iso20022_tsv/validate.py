@@ -10,7 +10,7 @@ from .contract import CONSUMER, HEADERS, REPORTS, VERSION, digest, prefixes, rea
 from .project import CROSS, valid_bounds
 from .schema import REGISTRY, role, prefix
 
-log = logging.getLogger("iso20022_tsv")
+log = logging.getLogger("iso20022-tsv")
 
 
 def require(ok, message):

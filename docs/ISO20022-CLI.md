@@ -1,6 +1,6 @@
 # ISO 20022 CLI and troubleshooting
 
-Run `python -m iso20022_tsv --version` to check the exporter. Use `-h` or
+Run `iso20022-tsv --version` to check the exporter. Use `-h` or
 `--help` at the top level or after any subcommand. The installed entry point
 is `iso20022-tsv`. See the [how-to](ISO20022.md) for a complete ksh session.
 
@@ -44,6 +44,11 @@ shows INFO progress, `-vv` adds DEBUG schema and resolver details, and
 | 2 | Check arguments, including conflicting verbosity flags. |
 | 3 | Check file permissions, available space, unused destination and log path. Use `-vv` for unexpected exceptions. |
 | 130 | Interrupted. Staged files and temporary index are cleaned up. |
+
+## Command not found
+
+Activate the virtual environment and run `whence iso20022-tsv`. If the command is missing,
+[install the executable or add the checkout launcher to PATH](ISO20022.md#prepare-the-checkout).
 
 ## Diagnose data failures
 

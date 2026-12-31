@@ -5,12 +5,27 @@ See the [walkthrough](../../docs/ISO20022.md), [CLI](../../docs/ISO20022-CLI.md)
 The runtime uses the Python standard library. The tests also use pytest, RDFLib,
 ksh and UML2Semantics from the surrounding project.
 
-From the checkout root, use the module directly when build tools are unavailable.
+From the checkout root, activate the virtual environment with `. .venv/bin/activate`.
+If `iso20022-tsv` is already installed, skip to the version check.
+To install the executable in the active environment with pip, setuptools 68+
+and wheel available, run
 
 ```ksh
-. .venv/bin/activate
-export PYTHONPATH="$PWD/tools/iso20022-tsv/src${PYTHONPATH:+:$PYTHONPATH}"
-python -m iso20022_tsv --help
+python -m pip install --no-deps --no-build-isolation -e ./tools/iso20022-tsv
+```
+
+Without build tools, add the checkout launcher to your current ksh session.
+
+```ksh
+export PATH="$PWD/tools/iso20022-tsv/bin:$PATH"
+```
+
+Check which executable ksh will use and verify its version.
+
+```ksh
+whence iso20022-tsv
+iso20022-tsv --version
+iso20022-tsv --help
 python -m pytest -q tools/iso20022-tsv/tests
 ISO20022_MODELS=../ecore-fastmcp/models python -m pytest -q tools/iso20022-tsv/tests/test_corpus.py
 ```
@@ -22,6 +37,9 @@ are synthetic. The registry lists abstract status, direct bases and declared fie
 for each EClass. The schema module assigns native roles and record fallback.
 
 ## Library API
+
+Python imports use `iso20022_tsv` because Python identifiers cannot contain hyphens.
+Install the package before running this example.
 
 ```python
 from pathlib import Path

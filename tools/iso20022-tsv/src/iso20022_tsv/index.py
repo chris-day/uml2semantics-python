@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 from .schema import TYPE, XMI, prefix
 
-log = logging.getLogger("iso20022_tsv")
+log = logging.getLogger("iso20022-tsv")
 
 
 def identity(resource, primary, kind, xid, parent, feature, pos):
