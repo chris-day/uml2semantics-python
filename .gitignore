@@ -11,3 +11,7 @@ __pycache__/
 /examples/*.owl
 /out.owl
 /testdata/property_chains*.tsv
+iso20022-helper.txt 
+ISO20022_TSV_CODEX_EXECUTION_PROMPT_v0.5.0.md
+ISO20022_TSV_PACKAGE_PLAN_v0.5.0.md
+uml2-choice-questions_v1.0.0.md
