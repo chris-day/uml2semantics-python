@@ -16,7 +16,7 @@ nav = [
  { "Getting started" = [ { "Installation and first run" = "Getting-Started.md" }, { "Examples" = "Examples.md" } ] },
  { "Reference" = [ { "CLI" = "CLI-Usage.md" }, { "TSV specification" = "TSV-Specification.md" }, { "Python API" = "Python-API.md" } ] },
  { "Modelling" = [ { "Choice patterns" = "Choice-Patterns.md" }, { "Datatypes and facets" = "Datatypes-and-Facets.md" }, { "Enumerations" = "Enumerations.md" }, { "Annotations" = "Annotations.md" }, { "Property chains" = "Property-Chains.md" } ] },
- { "ISO 20022" = [ { "Overview and how-to" = "ISO20022.md" }, { "CLI and troubleshooting" = "ISO20022-CLI.md" }, { "Mapping and coverage" = "ISO20022-Mapping.md" }, { "Worked examples" = "ISO20022-Examples.md" } ] },
+ { "ISO 20022" = [ { "Overview and how-to" = "ISO20022.md" }, { "Namespace prefixes and CURIEs" = "ISO20022-Namespaces.md" }, { "CLI and troubleshooting" = "ISO20022-CLI.md" }, { "Mapping and coverage" = "ISO20022-Mapping.md" }, { "Worked examples" = "ISO20022-Examples.md" } ] },
  { "Development" = [ { "Architecture" = "Architecture.md" }, { "Golden tests" = "Golden-Tests.md" }, { "Documentation maintenance" = "Documentation.md" } ] },
  { "Troubleshooting" = "Troubleshooting.md" },
  { "Privacy" = "Privacy.md" }
@@ -53,7 +53,7 @@ full_output = "llms-full.txt"
 "Getting started" = ["index.md", "Getting-Started.md", "Examples.md"]
 "Reference" = ["CLI-Usage.md", "TSV-Specification.md", "Python-API.md"]
 "Modelling" = ["Choice-Patterns.md", "Datatypes-and-Facets.md", "Enumerations.md", "Annotations.md", "Property-Chains.md"]
-"ISO 20022" = ["ISO20022.md", "ISO20022-CLI.md", "ISO20022-Mapping.md", "ISO20022-Examples.md"]
+"ISO 20022" = ["ISO20022.md", "ISO20022-Namespaces.md", "ISO20022-CLI.md", "ISO20022-Mapping.md", "ISO20022-Examples.md"]
 "Development and support" = ["Architecture.md", "Golden-Tests.md", "Troubleshooting.md", "Documentation.md", "Privacy.md"]
 
 [project.markdown_extensions.pymdownx.superfences]

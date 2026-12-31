@@ -20,7 +20,7 @@ temporary directory. Paths refer to local files. Network references are never fe
 | --- | --- |
 | `--iso4217 PATH` | Enrich eligible CodeSets from a currency table. |
 | `--mx-repository PATH` | Index a named MX XMI resource and resolve explicit links to it. |
-| `--namespace-prefixes PATH` | Overlay a UTF-8 JSON object on the [namespace defaults](ISO20022-Mapping.md). |
+| `--namespace-prefixes PATH` | Override namespace IRIs with a UTF-8 JSON file. See [default CURIE bindings and a complete example](ISO20022-Namespaces.md). |
 | `--dry-run` | Parse, project and validate in staging. Supply an unused destination even though nothing is published. |
 | `--diagnostic` | For recoverable errors, publish all seven tables, manifest, crosswalk, coverage and diagnostics with incomplete status and exit 1. Dry run suppresses publication. |
 

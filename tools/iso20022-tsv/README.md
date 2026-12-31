@@ -1,6 +1,7 @@
 # ISO 20022 TSV exporter 0.5.0
 
 See the [walkthrough](../../docs/ISO20022.md), [CLI](../../docs/ISO20022-CLI.md),
+[namespace prefixes and CURIEs](../../docs/ISO20022-Namespaces.md),
 [mapping](../../docs/ISO20022-Mapping.md) and [examples](../../docs/ISO20022-Examples.md).
 The runtime uses the Python standard library. The tests also use pytest, RDFLib,
 ksh and UML2Semantics from the surrounding project.

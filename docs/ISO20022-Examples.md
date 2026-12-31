@@ -51,6 +51,9 @@ Account has no ChoiceOf cell content.
 
 ## Override one namespace
 
+This example changes only `iso20022`. See [namespace prefixes and CURIEs](ISO20022-Namespaces.md)
+for all default bindings and how to pass them to UML2Semantics.
+
 ```ksh
 print -r -- '{"iso20022":"https://example.org/payments/"}' > "$scratch/prefixes.json"
 iso20022-tsv export --ecore "$models/model.ecore" \

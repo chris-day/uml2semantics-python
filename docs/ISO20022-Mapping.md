@@ -17,19 +17,8 @@ features to read. Only explicit domain generalizations become parent classes.
 
 ## Identity and references
 
-The default bindings are versioned in the manifest.
-
-| Prefix | Namespace | Role |
-| --- | --- | --- |
-| iso20022 | `http://iso20022.org/iso20022/` | Domain classes, properties and CodeSets |
-| iso20022cd | `http://purl.org/iso20022/cd/` | Code individuals |
-| iso20022dt | `http://purl.org/iso20022/dt/` | Named datatypes |
-| iso20022mm | `http://purl.org/iso20022/mm/` | Record handles and annotation vocabulary |
-
-The four standard bindings for XSD, RDF, RDFS and OWL are fixed. Additional
-prefixes and overrides use absolute IRIs. Do not use commas or semicolons
-inside the IRI because the converter splits on both. Changing a namespace
-changes all expanded identities using it. See the [override example](ISO20022-Examples.md).
+See [namespace prefixes and CURIEs](ISO20022-Namespaces.md) for the default
+bindings, JSON overrides and how each CURIE expands into an IRI.
 
 Safe primary XMI IDs retain their spelling. Other IDs use UTF-8 hex escaping.
 Companion identifiers include the resource file name. Anonymous identifiers
