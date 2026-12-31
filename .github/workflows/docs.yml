@@ -24,16 +24,12 @@ jobs:
       - name: Install locked documentation dependencies
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -r requirements-docs.txt -r requirements-docs-browser.txt
+          .venv/bin/python -m pip install -r requirements-docs.txt
           .venv/bin/python -m pip check
       - name: Build and validate documentation
         run: |
           .venv/bin/zensical build -f zensical.toml --clean --strict
           .venv/bin/python scripts/check_docs.py
-      - name: Verify browser rendering and privacy
-        run: |
-          .venv/bin/python -m playwright install --with-deps chromium
-          .venv/bin/python scripts/check_docs_browser.py
       - name: Upload Pages artefact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5

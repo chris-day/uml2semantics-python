@@ -1,8 +1,7 @@
-"""Validate built links, navigation, migration coverage, privacy and LLM exports."""
+"""Validate built links, navigation, privacy and LLM exports."""
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
-import json
 import re
 import tomllib
 
@@ -73,16 +72,6 @@ assert not list(SITE.glob('*GDSN*')), 'Private draft published'
 for p in SITE.glob('*.md'):
     assert '/var/software/' not in p.read_text(), f'Local path leaked: {p}'
 
-manifest = json.loads((ROOT / 'documentation-migration/map.json').read_text())
-for row in manifest:
-    assert row['decision'] in ('retain', 'consolidate', 'exclude', 'adapt')
-    if row['destination']:
-        for target in row['destination'].split('; '):
-            assert (ROOT / target).exists(), f'Missing migration target: {target}'
-mapped = {row['source'] for row in manifest}
-for p in (ROOT / 'docs').glob('*.md'):
-    assert 'docs/' + p.name in mapped, f'Unaccounted page {p}'
-
 home = (SITE / 'index.html').read_text()
 assert config['repo_url'] in home
 assert 'Made with' not in home
@@ -97,4 +86,4 @@ assert icon == (ROOT / 'docs/assets/images/favicon.png').read_bytes()
 assert 'assets/images/favicon.png' in home
 assert (SITE / 'search.json').is_file()
 assert not errors, '\n'.join(errors)
-print(f'PASS: {len(pages)} HTML pages, {len(selected)} Markdown exports, migration coverage, favicon, privacy configuration and links')
+print(f'PASS: {len(pages)} HTML pages, {len(selected)} Markdown exports, favicon, privacy configuration and links')

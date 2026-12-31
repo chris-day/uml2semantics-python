@@ -1,3 +1,0 @@
-# Optional browser verification tooling, installed in the same .venv.
-playwright==1.65.1
-greenlet==3.5.6

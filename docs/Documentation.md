@@ -1,9 +1,7 @@
 # Documentation maintenance
 
 `docs/` is the maintained documentation source. `zensical.toml` controls the site.
-The separate wiki is retained for historical reference; do not maintain parallel
-copies. The [migration record](https://github.com/chris-day/uml2semantics-python/tree/main/documentation-migration)
-accounts for sources, exclusions, compatibility changes, and verification.
+The separate wiki is retained for historical reference. Maintain all pages in `docs/`.
 
 ## Setup
 
@@ -17,7 +15,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip check
 ```
 
-Python 3.14 is used in CI and was used for migration validation. Installing the
+CI uses Python 3.14. Installing the
 documentation requirements does not replace the application environment.
 
 ## Preview and build
@@ -32,17 +30,9 @@ The preview at `http://localhost:8000` is local only. Production is configured f
 `https://uml2semantics.perdl.com/`. Existing `.html` page filenames are retained.
 `site/` and caches are generated, ignored files.
 
-## Browser checks
-
-```bash
-.venv/bin/python -m pip install -r requirements-docs-browser.txt
-.venv/bin/python -m playwright install chromium
-.venv/bin/python scripts/check_docs_browser.py
-```
-
-The browser check serves the site under the production subpath, checks all
-Mermaid pages, search, favicon, repository links, and consent states, and records
-network requests and local storage. It requires a browser-capable environment.
+The documentation checker verifies links, navigation, Markdown exports, the
+favicon, and privacy settings. When adding a page, include it in both the
+navigation and the LLM export sections of `zensical.toml`.
 
 ## Dependency updates
 
@@ -55,7 +45,7 @@ regenerate the transitive lock with:
 .venv/bin/python -m pip install -r requirements-docs.txt
 ```
 
-Then run the clean strict build, link checks, browser checks, and application
+Then run the clean strict build, documentation checker, and application
 tests before committing the lock. No separate mkdocs-llmstxt package is needed:
 Zensical implements the configured export natively. `llms.txt`, `llms-full.txt`,
 and page Markdown files are generated under `site/` using the production base URL.
@@ -65,11 +55,6 @@ and page Markdown files are generated under `site/` using the production base UR
 The existing GitHub Pages workflow builds pull requests without deploying.
 Pushes to `main` and manual dispatch build and deploy using the checkout's `.venv`
 and pinned requirements. Pages must remain configured to use GitHub Actions.
-No hosting settings or remote wiki are changed by the migration.
 
-To roll back after a future deployment, revert the migration commit and rerun
-the Pages workflow for that revision. Before committing, the legacy config is
-available at `documentation-migration/mkdocs.yml.legacy`; restore it as
-`mkdocs.yml` together with the previous workflow and docs from Git. The original
-wiki remains available separately. Never deploy both configurations as competing
-sources. GitHub Wiki URLs cannot be redirected by this Pages site.
+To roll back a deployment, revert the change that introduced the problem on
+`main` and verify that the Pages workflow succeeds for the revert.
