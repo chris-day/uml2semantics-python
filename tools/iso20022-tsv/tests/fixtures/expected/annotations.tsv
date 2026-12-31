@@ -1,0 +1,112 @@
+TargetCurie	AnnotationProperty	Value	Language	Datatype
+iso20022mm:record_root	iso20022mm:feature_metaclass	"""Repository"""		xsd:string
+iso20022mm:record_root	iso20022mm:feature_location	"[""sample.xmi"",""/"",""root""]"		xsd:string
+iso20022mm:record_dict	iso20022mm:feature_metaclass	"""DataDictionary"""		xsd:string
+iso20022mm:record_dict	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary"",""dict""]"		xsd:string
+iso20022mm:record_dict	iso20022mm:feature_ownerRecord	iso20022mm:record_root		
+iso20022:Route	iso20022mm:feature_metaclass	"""ChoiceComponent"""		xsd:string
+iso20022:Route	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.0"",""Route""]"		xsd:string
+iso20022:Route	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022:Route	iso20022mm:feature_name	"""Route"""		xsd:string
+iso20022:debit	iso20022mm:feature_metaclass	"""MessageAssociationEnd"""		xsd:string
+iso20022:debit	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.0/@messageElement.0"",""debit""]"		xsd:string
+iso20022:debit	iso20022mm:feature_ownerRecord	iso20022:Route		
+iso20022:debit	iso20022mm:feature_name	"""Debit"""		xsd:string
+iso20022:debit	iso20022mm:feature_type	iso20022:Account		
+iso20022:debit	iso20022mm:feature_ordered_type	"[""Account"",[""iso20022:Account""]]"		xsd:string
+iso20022:debit	iso20022mm:feature_minOccurs	"""1"""		xsd:string
+iso20022:debit	iso20022mm:feature_maxOccurs	"""1"""		xsd:string
+iso20022:credit	iso20022mm:feature_metaclass	"""MessageAssociationEnd"""		xsd:string
+iso20022:credit	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.0/@messageElement.1"",""credit""]"		xsd:string
+iso20022:credit	iso20022mm:feature_ownerRecord	iso20022:Route		
+iso20022:credit	iso20022mm:feature_name	"""Credit"""		xsd:string
+iso20022:credit	iso20022mm:feature_type	iso20022:Account		
+iso20022:credit	iso20022mm:feature_ordered_type	"[""#Account"",[""iso20022:Account""]]"		xsd:string
+iso20022:credit	iso20022mm:feature_maxOccurs	"""2"""		xsd:string
+iso20022:Account	iso20022mm:feature_metaclass	"""MessageComponent"""		xsd:string
+iso20022:Account	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1"",""Account""]"		xsd:string
+iso20022:Account	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022:Account	iso20022mm:feature_name	"""Account"""		xsd:string
+iso20022:Account	iso20022mm:feature_trace	iso20022:Party		
+iso20022:Account	iso20022mm:feature_ordered_trace	"[""Party"",[""iso20022:Party""]]"		xsd:string
+iso20022:number	iso20022mm:feature_metaclass	"""MessageAttribute"""		xsd:string
+iso20022:number	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@messageElement.0"",""number""]"		xsd:string
+iso20022:number	iso20022mm:feature_ownerRecord	iso20022:Account		
+iso20022:number	iso20022mm:feature_name	"""Number"""		xsd:string
+iso20022:number	iso20022mm:feature_simpleType	iso20022dt:Number		
+iso20022:number	iso20022mm:feature_ordered_simpleType	"[""//@dataDictionary/@topLevelDictionaryEntry.2"",[""iso20022dt:Number""]]"		xsd:string
+iso20022:currency	iso20022mm:feature_metaclass	"""MessageAttribute"""		xsd:string
+iso20022:currency	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@messageElement.1"",""currency""]"		xsd:string
+iso20022:currency	iso20022mm:feature_ownerRecord	iso20022:Account		
+iso20022:currency	iso20022mm:feature_name	"""Currency"""		xsd:string
+iso20022:currency	iso20022mm:feature_simpleType	iso20022:Ccy		
+iso20022:currency	iso20022mm:feature_ordered_simpleType	"[""Ccy"",[""iso20022:Ccy""]]"		xsd:string
+iso20022:route	iso20022mm:feature_metaclass	"""MessageAssociationEnd"""		xsd:string
+iso20022:route	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@messageElement.2"",""route""]"		xsd:string
+iso20022:route	iso20022mm:feature_ownerRecord	iso20022:Account		
+iso20022:route	iso20022mm:feature_name	"""Route"""		xsd:string
+iso20022:route	iso20022mm:feature_type	iso20022:Route		
+iso20022:route	iso20022mm:feature_ordered_type	"[""Route"",[""iso20022:Route""]]"		xsd:string
+iso20022mm:record_rule	iso20022mm:feature_metaclass	"""Xor"""		xsd:string
+iso20022mm:record_rule	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@xors.0"",""rule""]"		xsd:string
+iso20022mm:record_rule	iso20022mm:feature_ownerRecord	iso20022:Account		
+iso20022mm:record_rule	iso20022mm:feature_name	"""Optional"""		xsd:string
+iso20022mm:record_rule	iso20022mm:feature_impactedElements	iso20022:number		
+iso20022mm:record_rule	iso20022mm:feature_impactedElements	iso20022:currency		
+iso20022mm:record_rule	iso20022mm:feature_ordered_impactedElements	"[""number currency"",[""iso20022:number"",""iso20022:currency""]]"		xsd:string
+iso20022mm:record_rule	iso20022mm:feature_definition	"""At most one"""		xsd:string
+iso20022mm:record_other	iso20022mm:feature_metaclass	"""Xor"""		xsd:string
+iso20022mm:record_other	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@xors.1"",""other""]"		xsd:string
+iso20022mm:record_other	iso20022mm:feature_ownerRecord	iso20022:Account		
+iso20022mm:record_other	iso20022mm:feature_name	"""Required"""		xsd:string
+iso20022mm:record_other	iso20022mm:feature_impactedElements	iso20022:currency		
+iso20022mm:record_other	iso20022mm:feature_impactedElements	iso20022:route		
+iso20022mm:record_other	iso20022mm:feature_ordered_impactedElements	"[""currency route"",[""iso20022:currency"",""iso20022:route""]]"		xsd:string
+iso20022mm:record_other	iso20022mm:feature_definition	"""Exactly one"""		xsd:string
+iso20022mm:record_anon_32409e2a3523aaf2ed24fc0432be4c282b99bdaf38deb91f8e93de608e3c1a15	iso20022mm:feature_metaclass	"""SemanticMarkup"""		xsd:string
+iso20022mm:record_anon_32409e2a3523aaf2ed24fc0432be4c282b99bdaf38deb91f8e93de608e3c1a15	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@semanticMarkup.0"",null]"		xsd:string
+iso20022mm:record_anon_32409e2a3523aaf2ed24fc0432be4c282b99bdaf38deb91f8e93de608e3c1a15	iso20022mm:feature_ownerRecord	iso20022:Account		
+iso20022mm:record_anon_32409e2a3523aaf2ed24fc0432be4c282b99bdaf38deb91f8e93de608e3c1a15	iso20022mm:feature_type	"""local"""		xsd:string
+iso20022mm:record_anon_33c7b529369a402ca3e9aa36d081baefc5418958908353d8a9fbe7195a45ec83	iso20022mm:feature_metaclass	"""SemanticMarkupElement"""		xsd:string
+iso20022mm:record_anon_33c7b529369a402ca3e9aa36d081baefc5418958908353d8a9fbe7195a45ec83	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.1/@semanticMarkup.0/@elements.0"",null]"		xsd:string
+iso20022mm:record_anon_33c7b529369a402ca3e9aa36d081baefc5418958908353d8a9fbe7195a45ec83	iso20022mm:feature_ownerRecord	iso20022mm:record_anon_32409e2a3523aaf2ed24fc0432be4c282b99bdaf38deb91f8e93de608e3c1a15		
+iso20022mm:record_anon_33c7b529369a402ca3e9aa36d081baefc5418958908353d8a9fbe7195a45ec83	iso20022mm:feature_name	"""note"""		xsd:string
+iso20022mm:record_anon_33c7b529369a402ca3e9aa36d081baefc5418958908353d8a9fbe7195a45ec83	iso20022mm:feature_value	"""iso20022:Route"""		xsd:string
+iso20022dt:Number	iso20022mm:feature_metaclass	"""Text"""		xsd:string
+iso20022dt:Number	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.2"",""Number""]"		xsd:string
+iso20022dt:Number	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022dt:Number	iso20022mm:feature_name	"""Number"""		xsd:string
+iso20022dt:Number	iso20022mm:feature_length	"""4"""		xsd:string
+iso20022dt:Number	iso20022mm:feature_example	"["" a\tb\n\"""",""0001""]"		xsd:string
+iso20022cd:currency_Ccy_EUR	iso20022mm:feature_iso4217	"[""EUR"",""978"",""2""]"		xsd:string
+iso20022cd:gbp	iso20022mm:feature_iso4217	"[""GBP"",""826"",""2""]"		xsd:string
+iso20022:Ccy	iso20022mm:feature_metaclass	"""CodeSet"""		xsd:string
+iso20022:Ccy	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.3"",""Ccy""]"		xsd:string
+iso20022:Ccy	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022:Ccy	iso20022mm:feature_name	"""ActiveCurrencyCode"""		xsd:string
+iso20022cd:gbp	iso20022mm:feature_metaclass	"""Code"""		xsd:string
+iso20022cd:gbp	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.3/@code.0"",""gbp""]"		xsd:string
+iso20022cd:gbp	iso20022mm:feature_ownerRecord	iso20022:Ccy		
+iso20022cd:gbp	iso20022mm:feature_name	"""Pound"""		xsd:string
+iso20022cd:gbp	iso20022mm:feature_codeName	"""GBP"""		xsd:string
+iso20022:Money	iso20022mm:feature_metaclass	"""Amount"""		xsd:string
+iso20022:Money	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.4"",""Money""]"		xsd:string
+iso20022:Money	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022:Money	iso20022mm:feature_name	"""Money"""		xsd:string
+iso20022:Money	iso20022mm:feature_totalDigits	"""12"""		xsd:string
+iso20022:Money	iso20022mm:feature_fractionDigits	"""2"""		xsd:string
+iso20022:Money	iso20022mm:feature_currencyIdentifierSet	iso20022:Ccy		
+iso20022:Money	iso20022mm:feature_ordered_currencyIdentifierSet	"[""Ccy"",[""iso20022:Ccy""]]"		xsd:string
+iso20022:Party	iso20022mm:feature_metaclass	"""BusinessComponent"""		xsd:string
+iso20022:Party	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.5"",""Party""]"		xsd:string
+iso20022:Party	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022:Party	iso20022mm:feature_name	"""Party"""		xsd:string
+iso20022:Person	iso20022mm:feature_metaclass	"""BusinessComponent"""		xsd:string
+iso20022:Person	iso20022mm:feature_location	"[""sample.xmi"",""//@dataDictionary/@topLevelDictionaryEntry.6"",""Person""]"		xsd:string
+iso20022:Person	iso20022mm:feature_ownerRecord	iso20022mm:record_dict		
+iso20022:Person	iso20022mm:feature_name	"""Party"""		xsd:string
+iso20022:Person	iso20022mm:feature_superType	iso20022:Party		
+iso20022:Person	iso20022mm:feature_ordered_superType	"[""Party"",[""iso20022:Party""]]"		xsd:string
+iso20022mm:record_catalogue	iso20022mm:feature_metaclass	"""BusinessProcessCatalogue"""		xsd:string
+iso20022mm:record_catalogue	iso20022mm:feature_location	"[""sample.xmi"",""//@businessProcessCatalogue"",""catalogue""]"		xsd:string
+iso20022mm:record_catalogue	iso20022mm:feature_ownerRecord	iso20022mm:record_root		

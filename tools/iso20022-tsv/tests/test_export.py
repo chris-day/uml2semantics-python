@@ -1,0 +1,269 @@
+import csv
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from iso20022_tsv import export, inspect, validate
+from iso20022_tsv.contract import DEFAULTS, HEADERS, digest, prefixes
+from iso20022_tsv.schema import REGISTRY, Schema
+
+FIX = Path(__file__).parent / "fixtures"
+E = FIX / "model.ecore"
+X = FIX / "sample.xmi"
+ISO = FIX / "currency.xml"
+INPUT = ["--ecore", E, "--repository", X]
+
+
+def cli(*args, code=0):
+    env = dict(os.environ, PYTHONPATH=str(FIX.parents[1] / "src"))
+    r = subprocess.run([sys.executable, "-m", "iso20022_tsv", *args], env=env,
+                       text=True, capture_output=True)
+    assert r.returncode == code, r.stderr
+    return r
+
+
+def test_golden(tmp_path):
+    folder = tmp_path / "result"
+    manifest = export(E, X, folder, iso4217=ISO)
+    assert validate(folder) == manifest
+    assert manifest["namespace_prefixes"] == DEFAULTS
+    assert manifest["coverage"]["objects"] == 20
+    assert manifest["coverage"]["reference_forms"] == dict(uri=1, path=1, id=10)
+    for table in HEADERS:
+        file = table + ".tsv"
+        assert (folder / file).read_bytes() == (FIX / "expected" / file).read_bytes()
+    relocated = tmp_path / X.name
+    shutil.copy(X, relocated)
+    assert export(E, relocated, tmp_path / "second", iso4217=ISO) == manifest
+    with pytest.raises(FileExistsError):
+        export(E, X, folder, dry_run=True)
+
+
+def test_commands(tmp_path):
+    assert "usage:" in cli(code=2).stderr
+    assert cli("--version").stdout.strip() == "0.5.0"
+    for cmd in ("export", "inspect", "validate"):
+        assert "Example" in cli(cmd, "-h").stdout
+        cli(cmd, code=2)
+    for args in (("-q", "-v"), ("-v", "--log-level", "DEBUG"), ("-q", "--log-level", "INFO")):
+        cli("inspect", *INPUT, *args, code=2)
+    logfile = tmp_path / "log"
+    r = cli("inspect", *INPUT, "-vv", "--log-format", "json", "--summary-format", "json",
+            "--log-file", logfile)
+    assert logfile.read_text() == r.stderr
+    assert {json.loads(line)["level"] for line in r.stderr.splitlines()} >= {"DEBUG", "INFO"}
+    assert json.loads(r.stdout)["scalar_children"] == 2
+    assert not cli("inspect", *INPUT, "-q").stderr
+    cli("inspect", *INPUT, "--log-file", tmp_path, code=3)
+    cli("inspect", *INPUT, "--log-file", E, code=1)
+    cli("inspect", "--repository", tmp_path / "missing", "--ecore", E, code=3)
+    cli("export", *INPUT, "-o", tmp_path / "unused", "--dry-run")
+    assert list(tmp_path.iterdir()) == [logfile]
+
+
+@pytest.mark.skipif(not shutil.which("iso20022-tsv"), reason="no installed console script")
+def test_entry():
+    assert subprocess.check_output(["iso20022-tsv", "--version"], text=True).strip() == "0.5.0"
+
+
+@pytest.mark.parametrize("change", [
+    ("type=\"Account\"", 'type="missing"'), ('xmi:id="Person"', 'xmi:id="Party"'),
+    ('type="Account"', 'type="Number"'), ('minOccurs="1"', 'minOccurs="3"'),
+    ('name="Party"', 'other="x"'), ('name="Party"', 'registrationStatus="bogus"'),
+    ('number currency', 'number debit'), ('i:Text', 'i:Alien'),
+    ('<i:Repository', '<!DOCTYPE Repository><i:Repository'),
+])
+def test_source_errors(change, tmp_path):
+    bad = tmp_path / "bad.xmi"
+    bad.write_text(X.read_text().replace(*change))
+    with pytest.raises(ValueError):
+        export(E, bad, tmp_path / "bundle", work_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == [bad]
+
+
+def test_diagnostic(tmp_path):
+    bad, dest = tmp_path / "bad", tmp_path / "bundle"
+    bad.write_text(X.read_text().replace('type="Account"', 'type="absent.xmi#id"'))
+    cli("export", "--ecore", E, "--repository", bad, "-o", dest, "--diagnostic", code=1)
+    assert "absent.xmi#id" in (dest / "diagnostics.jsonl").read_text()
+    for fmt in ("json", "text"):
+        response = cli("validate", "--bundle-dir", dest, "--summary-format", fmt, code=1)
+        assert "uml2semantics" not in response.stdout
+        assert "incomplete" in response.stderr
+
+
+@pytest.mark.parametrize("config", ['{"a":"urn:a","a":"urn:b"}', '[]', '{"rdf":"urn:a"}',
+                                    '{"a:b":"urn:a"}', '{"a":"relative"}', '{"a":3}', '{"a":"http://"}'])
+def test_namespaces(tmp_path, config):
+    p = tmp_path / "prefixes"
+    p.write_text(config)
+    with pytest.raises(ValueError):
+        export(E, X, tmp_path / "out", namespace_prefixes=p)
+
+
+def test_collision(tmp_path):
+    x = tmp_path / "collision"
+    x.write_text(X.read_text().replace('xmi:id="gbp"', 'xmi:id="debit2"'))
+    p = tmp_path / "config"
+    p.write_text('{"iso20022cd":"https://example.org/", "iso20022":"https://example.org/d"}')
+    x.write_text(x.read_text().replace("debit2", "ddebit"))
+    with pytest.raises(ValueError, match="expanded"):
+        export(E, x, tmp_path / "out", namespace_prefixes=p)
+
+
+@pytest.mark.parametrize("filename,old,new", [
+    ("class.tsv", "debit|iso20022:credit", "debit|iso20022:number"),
+    ("attribute.tsv", "\t1\t1\t", "\t2\t1\t"),
+    ("attribute.tsv", "iso20022dt:Number", "iso20022dt:missing"),
+    ("annotations.tsv", "feature_name", "feature_unknown"),
+    ("class.tsv", "Curie", "ID"),
+])
+def test_tamper(tmp_path, filename, old, new):
+    folder = tmp_path / "out"
+    m = export(E, X, folder)
+    file = folder / filename
+    file.write_text(file.read_text().replace(old, new))
+    with pytest.raises(ValueError, match="digest"):
+        validate(folder)
+    m["sha256"][filename] = digest(file)
+    (folder / "manifest.json").write_text(json.dumps(m))
+    with pytest.raises(ValueError):
+        validate(folder)
+
+
+def test_interrupt(tmp_path, monkeypatch):
+    from iso20022_tsv.cli import main
+    def abort(*args):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("iso20022_tsv.Projection.run", abort)
+    assert main(["export", *map(str, INPUT), "-o", str(tmp_path / "out"), "--work-dir", str(tmp_path)]) == 130
+    assert not list(tmp_path.iterdir())
+
+
+def test_companion(tmp_path):
+    x, mx = tmp_path / "main", tmp_path / "extra.xmi"
+    x.write_text(X.read_text().replace('type="Account"', 'type="extra.xmi#Account"'))
+    shutil.copy(X, mx)
+    assert inspect(E, x, [mx])["errors"] == 0
+    assert export(E, x, tmp_path / "out", mx_repository=mx)["coverage"]["objects"] == 40
+    with pytest.raises(ValueError, match="ambiguous"):
+        export(E, x, tmp_path / "conflict", [mx], mx_repository=mx)
+    mx.write_text(ISO.read_text().replace("EUR", "GBP"))
+    with pytest.raises(ValueError, match="conflicting"):
+        export(E, X, tmp_path / "conflict", iso4217=mx)
+
+
+def test_other_concrete_types(tmp_path):
+    schema = Schema(E)
+    assert len(REGISTRY) == 85 and len(schema.abstract) == 18
+    absent = set("Address Boolean BroadcastList ConvergenceDocumentation Conversation Day Decimal Duration "
+                 "Encoding EndPointCategory ISO15022MessageSet IndustryMessageSet MessageInstance "
+                 "MessageTransportSystem MessagingEndpoint MonthDay String Syntax SyntaxMessageScheme TransportMessage".split())
+    resources = []
+    for kind in sorted(absent - {"MessagingEndpoint"}):
+        path = tmp_path / (kind + ".xmi")
+        resources.append(path)
+        child = '<endpoint objectIdentifier="example"/>' if kind == "MessageTransportSystem" else ""
+        path.write_text(f'<i:{kind} xmlns:i="{schema.ns}" objectIdentifier="example">{child}</i:{kind}>')
+    m = export(E, resources[0], tmp_path / "out", resources[1:])
+    assert set(m["coverage"]["classes"]) == absent
+
+
+@pytest.mark.parametrize("override", [False, True])
+def test_rendered_command(tmp_path, override):
+    import shlex
+    from rdflib import Graph, Namespace, OWL, RDF, RDFS, XSD
+
+    config = tmp_path / "map"
+    mapping = {"iso20022": "https://example.org/payments/", "extra": "urn:extra:"} if override else {}
+    config.write_text(json.dumps(mapping))
+    folder = tmp_path / "route's examples"
+    cli("export", *INPUT, "--iso4217", ISO, "--namespace-prefixes", config, "-o", folder)
+    text = cli("validate", "--bundle-dir", folder).stdout
+    data = json.loads(cli("validate", "--bundle-dir", folder, "--summary-format", "json").stdout)
+    template = data["uml2semantics_command_template"]
+    assert template in text and data["namespace_prefixes"] == prefixes(mapping)
+    args = shlex.split(template)
+    for name, flag in zip(HEADERS, ("classes", "attributes", "enumerations", "enum-values", "datatypes",
+                                    "annotation-properties", "annotations"), strict=True):
+        assert args[args.index("--" + flag) + 1] == str(folder / (name + ".tsv"))
+    assert template.count("<URL_HERE>") == 4 + override
+    for k, v in data["namespace_prefixes"].items():
+        template = template.replace(k + "=<URL_HERE>", k + "=" + v)
+    result = subprocess.run(["ksh", "-c", template.replace("<ONTOLOGY_IRI_HERE>", "https://example.org/test")],
+                            check=True, capture_output=True, text=True)
+    assert "WARNING" not in result.stderr
+    g = Graph().parse(str(folder) + ".ttl", format="turtle")
+    ns = Namespace(data["namespace_prefixes"]["iso20022"])
+    mm = Namespace(DEFAULTS["iso20022mm"])
+    dt = Namespace(DEFAULTS["iso20022dt"])
+    cd = Namespace(DEFAULTS["iso20022cd"])
+    assert (ns.Route, RDF.type, OWL.Class) in g
+    union, = g.objects(ns.Route, RDFS.subClassOf)
+    members = list(g.items(g.value(union, OWL.unionOf)))
+    assert [g.value(r, OWL.onProperty) for r in members] == [ns.debit, ns.credit]
+    assert all((r, OWL.onClass, ns.Account) in g for r in members)
+    assert int(g.value(members[0], OWL.cardinality)) == 1
+    assert int(g.value(members[1], OWL.maxCardinality)) == 2
+    assert (ns.Account, mm.feature_trace, ns.Party) in g
+    assert (ns.Person, RDFS.subClassOf, ns.Party) in g
+    assert (ns.number, RDFS.range, dt.Number) in g
+    assert (dt.Number, RDF.type, RDFS.Datatype) in g and (None, XSD.maxLength, None) in g
+    assert (cd.gbp, RDF.type, ns.Ccy) in g
+    assert json.loads(str(g.value(cd.gbp, mm.feature_iso4217))) == ["GBP", "826", "2"]
+    assert json.loads(str(g.value(mm.record_rule, mm.feature_ordered_impactedElements)))[1] == [
+        "iso20022:number", "iso20022:currency"]
+    assert (mm.record_other, mm.feature_ownerRecord, ns.Account) in g
+    assert (mm.record_catalogue, mm.feature_ownerRecord, mm.record_root) in g
+    assert json.loads(str(next(g.objects(None, mm.feature_value)))) == "iso20022:Route"
+
+
+def test_chunked_annotation(tmp_path):
+    x = tmp_path / "large.xmi"
+    text = "abc" * 50000
+    x.write_text(X.read_text().replace("0001", text))
+    out = tmp_path / "bundle"
+    export(E, x, out)
+    with (out / "annotations.tsv").open(newline="") as file:
+        parts = [json.loads(r["Value"]) for r in csv.DictReader(file, delimiter="\t")
+                 if r["AnnotationProperty"].endswith("chunk_example")]
+    assert len(parts) == parts[0][1]
+    assert json.loads("".join(part[-1] for part in sorted(parts))) == [' a\tb\n"', text]
+
+
+def test_schema_default(tmp_path):
+    x = tmp_path / "datatype"
+    x.write_text(f'<i:SchemaType xmlns:i="{Schema(E).ns}" name="anySimpleType"/>')
+    export(E, x, tmp_path / "bundle")
+    assert "xsd:anySimpleType" in (tmp_path / "bundle/datatypes.tsv").read_text()
+
+
+def test_nested_choices_and_cycle(tmp_path):
+    x = tmp_path / "nested"
+    x.write_text(X.read_text()
+                 .replace('type="Account"', 'type="Nested"')
+                 .replace('</dataDictionary>', """
+    <topLevelDictionaryEntry xsi:type="i:ChoiceComponent" xmi:id="Nested" name="Nested">
+      <messageElement xsi:type="i:MessageAssociationEnd" xmi:id="next" type="Route" maxOccurs="4"/>
+      <messageElement xsi:type="i:MessageAssociationEnd" xmi:id="last" type="Account"/>
+    </topLevelDictionaryEntry></dataDictionary>"""))
+    out = tmp_path / "bundle"
+    export(E, x, out)
+    assert "iso20022:next|iso20022:last" in (out / "class.tsv").read_text()
+    assert "iso20022:Nested\t0\t4" not in (out / "attribute.tsv").read_text()
+    assert "iso20022:next\tMessageAssociationEnd\tiso20022:Route\t0\t4" in (out / "attribute.tsv").read_text()
+
+
+def test_log_alias_and_existing_destination(tmp_path):
+    out = tmp_path / "bundle"
+    export(E, X, out)
+    alias = tmp_path / "alias"
+    alias.hardlink_to(out / "class.tsv")
+    cli("validate", "--bundle-dir", out, "--log-file", alias, "-v", code=1)
+    cli("export", *INPUT, "-o", out, code=3)
+    validate(out)

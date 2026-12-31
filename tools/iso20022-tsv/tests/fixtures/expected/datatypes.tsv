@@ -1,0 +1,2 @@
+Curie	Name	BaseDatatype	Definition	Pattern	MinLength	MaxLength	MinInclusive	MaxInclusive	MinExclusive	MaxExclusive	TotalDigits	FractionDigits
+iso20022dt:Number	Number	xsd:string			4	4						

@@ -1,0 +1,27 @@
+Curie	Name	Definition
+iso20022mm:feature_metaclass	metaclass	
+iso20022mm:feature_location	location	
+iso20022mm:feature_ownerRecord	ownerRecord	
+iso20022mm:feature_name	name	
+iso20022mm:feature_type	type	
+iso20022mm:feature_ordered_type	ordered_type	
+iso20022mm:feature_minOccurs	minOccurs	
+iso20022mm:feature_maxOccurs	maxOccurs	
+iso20022mm:feature_trace	trace	
+iso20022mm:feature_ordered_trace	ordered_trace	
+iso20022mm:feature_simpleType	simpleType	
+iso20022mm:feature_ordered_simpleType	ordered_simpleType	
+iso20022mm:feature_impactedElements	impactedElements	
+iso20022mm:feature_ordered_impactedElements	ordered_impactedElements	
+iso20022mm:feature_definition	definition	
+iso20022mm:feature_value	value	
+iso20022mm:feature_length	length	
+iso20022mm:feature_example	example	
+iso20022mm:feature_iso4217	iso4217	
+iso20022mm:feature_codeName	codeName	
+iso20022mm:feature_totalDigits	totalDigits	
+iso20022mm:feature_fractionDigits	fractionDigits	
+iso20022mm:feature_currencyIdentifierSet	currencyIdentifierSet	
+iso20022mm:feature_ordered_currencyIdentifierSet	ordered_currencyIdentifierSet	
+iso20022mm:feature_superType	superType	
+iso20022mm:feature_ordered_superType	ordered_superType	

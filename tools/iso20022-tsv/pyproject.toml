@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iso20022-tsv"
+version = "0.5.0"
+description = "Stream ISO 20022 repository resources to UML2Semantics TSV"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+iso20022-tsv = "iso20022_tsv.cli:main"
+
+[tool.setuptools.package-data]
+iso20022_tsv = ["registry.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

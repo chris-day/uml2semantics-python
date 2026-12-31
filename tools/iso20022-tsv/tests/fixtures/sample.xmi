@@ -1,0 +1,27 @@
+<i:Repository xmlns:i="urn:iso:std:iso:20022:2013:ecore" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmi:id="root">
+  <dataDictionary xmi:id="dict">
+    <topLevelDictionaryEntry xsi:type="i:ChoiceComponent" xmi:id="Route" name="Route">
+      <messageElement xsi:type="i:MessageAssociationEnd" xmi:id="debit" name="Debit" type="Account" minOccurs="1" maxOccurs="1"/>
+      <messageElement xsi:type="i:MessageAssociationEnd" xmi:id="credit" name="Credit" type="#Account" maxOccurs="2"/>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:MessageComponent" xmi:id="Account" name="Account" trace="Party">
+      <messageElement xsi:type="i:MessageAttribute" xmi:id="number" name="Number" simpleType="//@dataDictionary/@topLevelDictionaryEntry.2"/>
+      <messageElement xsi:type="i:MessageAttribute" xmi:id="currency" name="Currency" simpleType="Ccy"/>
+      <messageElement xsi:type="i:MessageAssociationEnd" xmi:id="route" name="Route" type="Route"/>
+      <xors xmi:id="rule" name="Optional" impactedElements="number currency" definition="At most one"/>
+      <xors xmi:id="other" name="Required" impactedElements="currency route" definition="Exactly one"/>
+      <semanticMarkup type="local"><elements name="note" value="iso20022:Route"/></semanticMarkup>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:Text" xmi:id="Number" name="Number" length="4">
+      <example> a&#x9;b&#xA;&quot;</example>
+      <example>0001</example>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:CodeSet" xmi:id="Ccy" name="ActiveCurrencyCode">
+      <code xmi:id="gbp" name="Pound" codeName="GBP"/>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:Amount" xmi:id="Money" name="Money" totalDigits="12" fractionDigits="2" currencyIdentifierSet="Ccy"/>
+    <topLevelDictionaryEntry xsi:type="i:BusinessComponent" xmi:id="Party" name="Party"/>
+    <topLevelDictionaryEntry xsi:type="i:BusinessComponent" xmi:id="Person" name="Party" superType="Party"/>
+  </dataDictionary>
+  <businessProcessCatalogue xmi:id="catalogue"/>
+</i:Repository>

@@ -1,0 +1,13 @@
+Curie	Name	ParentNames	Definition	ChoiceOf	ChoiceSemantics
+iso20022mm:record_root	Repository				
+iso20022mm:record_dict	DataDictionary				
+iso20022:Route	Route			iso20022:debit|iso20022:credit	exclusive
+iso20022:Account	Account				
+iso20022mm:record_rule	Optional		At most one		
+iso20022mm:record_other	Required		Exactly one		
+iso20022mm:record_anon_32409e2a3523aaf2ed24fc0432be4c282b99bdaf38deb91f8e93de608e3c1a15	SemanticMarkup				
+iso20022mm:record_anon_33c7b529369a402ca3e9aa36d081baefc5418958908353d8a9fbe7195a45ec83	note				
+iso20022:Money	Money				
+iso20022:Party	Party				
+iso20022:Person	Party	iso20022:Party			
+iso20022mm:record_catalogue	BusinessProcessCatalogue				

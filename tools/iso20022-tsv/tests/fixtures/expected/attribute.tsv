@@ -1,0 +1,8 @@
+Class	Curie	Name	ClassEnumOrPrimitiveType	MinMultiplicity	MaxMultiplicity	Definition	Pattern	MinLength	MaxLength	MinInclusive	MaxInclusive	MinExclusive	MaxExclusive	TotalDigits	FractionDigits
+iso20022:Route	iso20022:debit	Debit	iso20022:Account	1	1										
+iso20022:Route	iso20022:credit	Credit	iso20022:Account	0	2										
+iso20022:Account	iso20022:number	Number	iso20022dt:Number	0	*										
+iso20022:Account	iso20022:currency	Currency	iso20022:Ccy	0	*										
+iso20022:Account	iso20022:route	Route	iso20022:Route	0	*										
+iso20022:Money	iso20022:Money_value	value	xsd:decimal	1	1									12	2
+iso20022:Money	iso20022:Money_currency	currency	iso20022:Ccy	1	1										
