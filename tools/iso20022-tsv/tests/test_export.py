@@ -45,6 +45,26 @@ def test_checkout_command(tmp_path):
     assert json.loads(result.stdout)["objects"] == 20
 
 
+def test_default_prefixes(tmp_path):
+    path = tmp_path / "default prefixes.json"
+    result = cli("default-prefixes", "--output-file", path, "--summary-format", "json")
+    assert json.loads(result.stdout)["output_file"] == str(path)
+    assert json.loads(path.read_text(encoding="utf-8")) == DEFAULTS
+    bundle = tmp_path / "bundle"
+    cli("export", *INPUT, "--namespace-prefixes", path, "-o", bundle)
+    assert validate(bundle)["namespace_prefixes"] == DEFAULTS
+
+
+def test_default_prefixes_protects_output(tmp_path):
+    path = tmp_path / "prefixes.json"
+    cli("default-prefixes", "-o", path, "--log-file", path, code=1)
+    assert not path.exists()
+    path.write_text("user settings")
+    cli("default-prefixes", "-o", path, code=3)
+    assert path.read_text() == "user settings"
+    cli("default-prefixes", "-o", tmp_path / "missing" / "prefixes.json", code=3)
+
+
 def test_golden(tmp_path):
     folder = tmp_path / "result"
     manifest = export(E, X, folder, iso4217=ISO)
@@ -65,7 +85,7 @@ def test_golden(tmp_path):
 def test_commands(tmp_path):
     assert "usage:" in cli(code=2).stderr
     assert cli("--version").stdout.strip() == "0.5.0"
-    for cmd in ("export", "inspect", "validate"):
+    for cmd in ("export", "inspect", "validate", "default-prefixes"):
         assert "Example" in cli(cmd, "-h").stdout
         cli(cmd, code=2)
     for args in (("-q", "-v"), ("-v", "--log-level", "DEBUG"), ("-q", "--log-level", "INFO")):

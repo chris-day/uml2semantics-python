@@ -1,5 +1,6 @@
 # Namespace prefixes and CURIEs
 
+Run [`iso20022-tsv default-prefixes -o prefixes.json`](#generate-a-default-prefix-file) to save all eight built-in bindings.
 Use `iso20022-tsv export --namespace-prefixes prefixes.json` to choose the
 namespace IRIs for your model. Omit the option to use the defaults.
 
@@ -15,18 +16,111 @@ CURIEs such as `iso20022:Route` unchanged.
 
 ## Default bindings
 
-| Prefix | Default namespace IRI | Used for |
-| --- | --- | --- |
-| `iso20022` | `http://iso20022.org/iso20022/` | Domain classes, properties and CodeSets |
-| `iso20022cd` | `http://purl.org/iso20022/cd/` | Code individuals |
-| `iso20022dt` | `http://purl.org/iso20022/dt/` | Named datatypes |
-| `iso20022mm` | `http://purl.org/iso20022/mm/` | Record handles and annotation vocabulary |
-| `xsd` | `http://www.w3.org/2001/XMLSchema#` | XML Schema datatypes |
-| `rdf` | `http://www.w3.org/1999/02/22-rdf-syntax-ns#` | RDF vocabulary |
-| `rdfs` | `http://www.w3.org/2000/01/rdf-schema#` | RDF Schema |
-| `owl` | `http://www.w3.org/2002/07/owl#` | OWL vocabulary |
+The first four prefixes group ISO 20022 resources by role. Their IRIs are
+exporter defaults and do not imply official ISO endorsement. The four W3C
+bindings are reserved. The exporter rejects attempts to change them.
 
-The last four bindings are reserved. The exporter rejects attempts to change them.
+| Prefix | Default namespace IRI | Meaning and application |
+| --- | --- | --- |
+| `iso20022` | `http://iso20022.org/iso20022/` | Domain model. Business and message components, choices, message definitions, properties and CodeSets. |
+| `iso20022cd` | `http://purl.org/iso20022/cd/` | Code values. Individual members of a CodeSet, including ISO 4217 currency codes. |
+| `iso20022dt` | `http://purl.org/iso20022/dt/` | Named datatypes. Types with constraints such as length, pattern or numeric bounds. |
+| `iso20022mm` | `http://purl.org/iso20022/mm/` | Metamodel. Repository records and annotation properties for source features, including ordered references and explicit XOR groups. |
+| `xsd` | `http://www.w3.org/2001/XMLSchema#` | XML Schema. Primitive datatypes such as `xsd:string` and facets such as `xsd:minLength`. |
+| `rdf` | `http://www.w3.org/1999/02/22-rdf-syntax-ns#` | Resource Description Framework. Type assertions and RDF lists. |
+| `rdfs` | `http://www.w3.org/2000/01/rdf-schema#` | RDF Schema. Labels, subclass relationships, property domains and ranges. |
+| `owl` | `http://www.w3.org/2002/07/owl#` | Web Ontology Language. Class and property declarations, restrictions, equivalence and disjointness. |
+
+## Where prefixes appear in the seven TSV files
+
+These examples come from the [bundled fixture](ISO20022.md#inspect-and-export).
+Look up the CURIE in the indicated column. A display name can differ from the
+source identifier used to construct the CURIE. For example, the CodeSet
+labelled `ActiveCurrencyCode` has the identifier `iso20022:Ccy`.
+
+| File | Example from the exported rows |
+| --- | --- |
+| `class.tsv` | `Curie` identifies a domain class such as `iso20022:Route` or a repository record such as `iso20022mm:record_root`. |
+| `attribute.tsv` | The property `iso20022:number` on `iso20022:Account` has type `iso20022dt:Number`. The type column also accepts classes, CodeSets and primitives such as `xsd:decimal`. |
+| `enumeration.tsv` | `Curie` declares the CodeSet `iso20022:Ccy`. |
+| `enumerationIndividuals.tsv` | `Enumeration` points to `iso20022:Ccy` and `Curie` identifies a member such as `iso20022cd:currency_Ccy_EUR`. |
+| `datatypes.tsv` | `Curie` declares `iso20022dt:Number` and `BaseDatatype` gives its underlying type, `xsd:string`. |
+| `annotationProperties.tsv` | `Curie` declares annotation properties such as `iso20022mm:feature_ordered_impactedElements`. |
+| `annotations.tsv` | `TargetCurie` identifies the annotated resource. For `iso20022mm:record_root`, the property `iso20022mm:feature_metaclass` has a value typed as `xsd:string`. |
+
+## How the bindings appear in Turtle
+
+UML2Semantics uses RDF, RDFS and OWL vocabulary to express the relationships
+in the TSVs. This excerpt shows selected triples from the fixture with the
+default bindings. Turtle uses `a` as shorthand for `rdf:type`.
+
+```turtle
+@prefix iso20022: <http://iso20022.org/iso20022/> .
+@prefix iso20022cd: <http://purl.org/iso20022/cd/> .
+@prefix iso20022dt: <http://purl.org/iso20022/dt/> .
+@prefix iso20022mm: <http://purl.org/iso20022/mm/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+
+iso20022:Route a owl:Class ;
+    rdfs:label "Route" .
+
+iso20022:Ccy a owl:Class ;
+    rdfs:label "ActiveCurrencyCode" .
+
+iso20022cd:currency_Ccy_EUR a iso20022:Ccy ;
+    rdfs:label "EUR" .
+
+iso20022:number a owl:DatatypeProperty ;
+    rdfs:domain iso20022:Account ;
+    rdfs:range iso20022dt:Number .
+
+iso20022dt:Number a rdfs:Datatype ;
+    owl:equivalentClass [
+        a rdfs:Datatype ;
+        owl:onDatatype xsd:string ;
+        owl:withRestrictions ( [ xsd:minLength 4 ] [ xsd:maxLength 4 ] )
+    ] .
+
+iso20022mm:feature_ordered_impactedElements a owl:AnnotationProperty .
+```
+
+The currency example distinguishes a CodeSet from one of its members.
+The account example shows why the prefix matters when two resources share a
+label. `iso20022:number` is a property and `iso20022dt:Number` is its range.
+Here the range accepts strings of exactly four characters, preserving leading
+zeros in values such as `0001`.
+
+## Generate a default prefix file
+
+After [activating the environment](ISO20022.md#prepare-the-checkout), choose a
+new file in an existing directory. No model files are needed.
+
+```ksh
+iso20022-tsv default-prefixes --output-file "$HOME/prefixes.json"
+```
+
+Use `-o` as the short form of `--output-file`. If the file already exists,
+the command exits with code 3 and leaves it unchanged. Edit the four ISO 20022
+bindings as needed and pass `--namespace-prefixes "$HOME/prefixes.json"` to
+`iso20022-tsv export`. Leave the reserved bindings unchanged or omit them.
+
+The generated UTF-8 file contains the following JSON.
+
+```json
+{
+  "iso20022": "http://iso20022.org/iso20022/",
+  "iso20022cd": "http://purl.org/iso20022/cd/",
+  "iso20022dt": "http://purl.org/iso20022/dt/",
+  "iso20022mm": "http://purl.org/iso20022/mm/",
+  "xsd": "http://www.w3.org/2001/XMLSchema#",
+  "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+  "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+  "owl": "http://www.w3.org/2002/07/owl#"
+}
+```
 
 ## Configure the exporter
 
@@ -66,6 +160,22 @@ The validation report and `$bundle/manifest.json` both contain the merged
 JSON file under `namespace_prefix_overrides` and the binding version under
 `namespace_prefix_version`. To change a binding, export to a new bundle and
 validate it again.
+
+To inspect an existing bundle without running the exporter again, set
+`bundle` to its directory and read the manifest directly.
+
+```ksh
+python - "$bundle/manifest.json" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+print(json.dumps(manifest["namespace_prefixes"], indent=2))
+PYTHON
+```
+
+With the custom bindings above, the same fixture CURIEs expand as follows.
 
 | Fixture CURIE | Expanded IRI with the example bindings |
 | --- | --- |

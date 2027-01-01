@@ -7,7 +7,7 @@ import time
 import xml.etree.ElementTree as ET
 
 from . import export, inspect, validate, log
-from .contract import VERSION, command
+from .contract import DEFAULTS, VERSION, command
 
 
 class Formatter(logging.Formatter):
@@ -32,17 +32,20 @@ def parser():
                                    epilog="Example: iso20022-tsv validate --bundle-dir bundle")
     root.add_argument("--version", action="version", version=VERSION)
     sub = root.add_subparsers(dest="action", required=True)
-    for action, description in [
-        ("export", "Publish a new seven-table bundle after strict validation."),
-        ("inspect", "Report source inventory and diagnostics without publishing files."),
-        ("validate", "Check an existing bundle and print a ksh converter template."),
+    source = "--ecore ISO20022.ecore --repository model.xmi"
+    for action, description, example in [
+        ("export", "Publish a new seven-table bundle after strict validation.", source + " -o bundle"),
+        ("inspect", "Report source inventory and diagnostics without publishing files.", source),
+        ("validate", "Check an existing bundle and print a ksh converter template.", "--bundle-dir bundle"),
+        ("default-prefixes", "Write the built-in namespace bindings as JSON for export --namespace-prefixes.",
+         "-o prefixes.json"),
     ]:
-        example = "--bundle-dir bundle" if action == "validate" else "--ecore ISO20022.ecore --repository model.xmi"
-        if action == "export":
-            example += " -o bundle"
         p = sub.add_parser(action, help=description, description=description,
                            epilog=f"Example: iso20022-tsv {action} {example}")
-        if action == "validate":
+        if action == "default-prefixes":
+            p.add_argument("-o", "--output-file", type=Path, required=True,
+                           help="new JSON file in an existing directory (never overwritten)")
+        elif action == "validate":
             p.add_argument("--bundle-dir", required=True, type=Path, help="existing bundle")
         else:
             p.add_argument("--ecore", required=True, type=Path, help="ISO 20022 metamodel")
@@ -97,7 +100,12 @@ def main(argv=None):
     code = 0
     try:
         configure(args, options)
-        if args.action == "inspect":
+        if args.action == "default-prefixes":
+            with args.output_file.open("x", encoding="utf-8") as output:
+                json.dump(DEFAULTS, output, indent=2)
+                output.write("\n")
+            result.update(output_file=str(args.output_file))
+        elif args.action == "inspect":
             result.update(inspect(**options))
             code = int(bool(result["errors"]))
         else:

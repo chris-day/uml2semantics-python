@@ -6,6 +6,7 @@ is `iso20022-tsv`. See the [how-to](ISO20022.md) for a complete ksh session.
 
 | Command | Required arguments | Result |
 | --- | --- | --- |
+| `default-prefixes` | `-o FILE` or `--output-file FILE` | [Save all eight built-in bindings](ISO20022-Namespaces.md#generate-a-default-prefix-file) as JSON in a new file. |
 | `inspect` | `--ecore PATH --repository PATH` | EClass, feature, ID and reference counts plus diagnostic samples. Writes no bundle. |
 | `export` | `--ecore PATH --repository PATH -o DIR` | Strict export into a new directory. `--output-dir` is the long form. |
 | `validate` | `--bundle-dir DIR` | Checks inventory, hashes, rows, joins, multiplicities and choices. Prints the effective map and converter command on success. |
