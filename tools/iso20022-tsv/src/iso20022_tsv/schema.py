@@ -22,18 +22,28 @@ DOMAIN = {"MessageDefinition", "BusinessComponent", "MessageComponent", "ChoiceC
 OPAQUE = {"ExternalSchema", "UserDefined"}
 
 
-def role(kind):
-    if kind in BASE:
+AMOUNT_TABLES = {
+    "explicit": ["class.tsv", "datatypes.tsv", "attribute.tsv"],
+    "implied": ["datatypes.tsv"],
+}
+
+
+def amount_datatype(cid):
+    return "iso20022dt:" + cid.split(":", 1)[1] + "_SimpleType"
+
+
+def role(kind, implied=False):
+    if kind in BASE or (kind == "Amount" and implied):
         return "datatypes"
     if kind in RANGES:
         return "attribute"
     return {"CodeSet": "enumeration", "Code": "enumerationIndividuals"}.get(kind, "class")
 
 
-def prefix(kind):
+def prefix(kind, implied=False):
     if kind == "Code":
         return "iso20022cd:"
-    if kind in BASE:
+    if role(kind, implied) == "datatypes":
         return "iso20022dt:"
     if kind in DOMAIN or kind in RANGES or kind == "CodeSet":
         return "iso20022:"

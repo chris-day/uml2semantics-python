@@ -6,9 +6,9 @@ import logging
 from pathlib import Path
 import re
 
-from .contract import CONSUMER, HEADERS, REPORTS, VERSION, digest, prefixes, read_json
+from .contract import CONSUMER, FACETS, HEADERS, REPORTS, VERSION, digest, prefixes, read_json
 from .project import CROSS, valid_bounds
-from .schema import REGISTRY, role, prefix
+from .schema import AMOUNT_TABLES, REGISTRY, amount_datatype, prefix, role
 
 log = logging.getLogger("iso20022-tsv")
 
@@ -28,6 +28,37 @@ def rows(file, header, expected):
                 raise ValueError(f"{file.name} row {count}: wrong field count")
             yield values
         require(count == expected, f"{file.name}: row count mismatch")
+
+
+def check_amount(cid, implied, extra, ids, datatypes, properties, metadata):
+    dt, dt_row, value_row, currency_row = extra
+    expected = cid if implied else amount_datatype(cid)
+    require(dt == expected and ids.get(dt) == ("datatypes", int(dt_row)),
+            f"{cid}: invalid Amount datatype crosswalk")
+    row = datatypes[dt]
+    require(row["BaseDatatype"] == "xsd:decimal", f"{cid}: invalid Amount base")
+    name = metadata.get("name") or "Amount"
+    require(row["Name"] == (name if implied else name + "_SimpleType"), f"{cid}: invalid Amount name")
+    if "definition" in metadata:
+        require(row["Definition"] == metadata["definition"], f"{cid}: invalid Amount definition")
+    for key in FACETS.split():
+        feature = key[0].lower() + key[1:]
+        require(row[key] == metadata.get(feature, ""), f"{cid}: incorrect Amount {key}")
+    if row["TotalDigits"]:
+        total = int(row["TotalDigits"])
+        require(total > 0 and int(row["FractionDigits"] or 0) <= total, f"{cid}: invalid Amount digits")
+    currency = metadata.get("currencyIdentifierSet")
+    if implied:
+        require(not currency and not value_row and not currency_row, f"{cid}: invalid implied Amount")
+        return
+    require(currency, f"{cid}: missing currencyIdentifierSet")
+    for name, target, number in (("value", dt, value_row), ("currency", currency, currency_row)):
+        prop = cid + "_" + name
+        require(ids.get(prop) == ("attribute", int(number)), f"{cid}: invalid {name} crosswalk")
+        attr = properties[prop]
+        require(attr["Class"] == cid and attr["Name"] == name and attr["ClassEnumOrPrimitiveType"] == target
+                and attr["MinMultiplicity"] == attr["MaxMultiplicity"] == "1"
+                and not any(attr[f] for f in FACETS.split()), f"{cid}: invalid Amount {name} property")
 
 
 def check(directory):
@@ -63,6 +94,9 @@ def check(directory):
     roles = {"enumerationIndividuals": "iso20022cd:", "datatypes": "iso20022dt:",
              "annotationProperties": "iso20022mm:feature_", "class": ("iso20022:", "iso20022mm:record_")}
     xor_owners = {}
+    amounts, datatypes, properties, targets = {}, {}, {}, {}
+    amount_fields = {"iso20022mm:feature_" + f[0].lower() + f[1:] for f in FACETS.split()}
+    amount_fields.update(("iso20022mm:feature_name", "iso20022mm:feature_definition"))
     metaclasses = Counter()
     for table in ("class", "enumeration", "datatypes", "enumerationIndividuals", "attribute",
                   "annotationProperties", "annotations"):
@@ -77,11 +111,21 @@ def check(directory):
                     raise ValueError(f"annotations row {number}: invalid subject, property or value")
                 if prop == "iso20022mm:feature_metaclass":
                     kind = json.loads(value)
-                    require(kind in REGISTRY and not REGISTRY[kind][0] and ids[subject][0] == role(kind)
-                            and subject.startswith(prefix(kind)), f"{subject}: invalid metaclass")
+                    implied = kind == "Amount" and ids[subject][0] == "datatypes"
+                    require(kind in REGISTRY and not REGISTRY[kind][0] and ids[subject][0] == role(kind, implied)
+                            and subject.startswith(prefix(kind, implied)), f"{subject}: invalid metaclass")
                     metaclasses[kind] += 1
+                    if kind == "Amount":
+                        amounts[subject] = {}
                     if kind == "Xor":
                         xor_owners[subject] = None
+                elif prop == "iso20022mm:feature_simpleType" and subject in targets:
+                    require(targets[subject] == value, f"{subject}: inconsistent simpleType")
+                elif subject in amounts and prop == "iso20022mm:feature_currencyIdentifierSet":
+                    amounts[subject]["currencyIdentifierSet"] = value
+                elif subject in amounts and prop in amount_fields:
+                    scalar = json.loads(value)
+                    amounts[subject][prop.split("feature_", 1)[1]] = scalar[0] if isinstance(scalar, list) else scalar
                 elif prop == "iso20022mm:feature_ownerRecord":
                     if subject in owners:
                         require(owners[subject] == value, f"{subject}: inconsistent property owner")
@@ -110,6 +154,7 @@ def check(directory):
             if table == "enumerationIndividuals":
                 require(ids.get(row["Enumeration"], ("",))[0] == "enumeration", f"{cid}: invalid enum")
             if table == "datatypes":
+                datatypes[cid] = row
                 require(re.fullmatch(r"xsd:\w+", row["BaseDatatype"]), f"{cid}: invalid base")
             if table in ("attribute", "datatypes"):
                 for key in ("MinLength", "MaxLength", "TotalDigits", "FractionDigits"):
@@ -119,10 +164,13 @@ def check(directory):
             if table == "attribute":
                 owner, target = row["Class"], row["ClassEnumOrPrimitiveType"]
                 require(ids.get(owner, ("",))[0] == "class", f"{cid}: invalid owner")
-                require(target == "xsd:decimal" or ids.get(target, ("",))[0] in ("class", "enumeration", "datatypes"),
+                require(ids.get(target, ("",))[0] in ("class", "enumeration", "datatypes"),
                         f"{cid}: invalid range {target}")
                 require(valid_bounds(row["MinMultiplicity"], row["MaxMultiplicity"]), f"{cid}: invalid bounds")
                 owners[cid] = owner
+                targets[cid] = target
+                if cid in (owner + "_value", owner + "_currency"):
+                    properties[cid] = row
     require(all(ids.get(p, ("",))[0] == "class" for p in parents), "invalid parent")
     for cid, members in choices.items():
         require(all(owners.get(member) == cid for member in members), f"{cid}: invalid choice ownership")
@@ -134,10 +182,17 @@ def check(directory):
     require(expected == choices, "choice order or coverage mismatch")
     counts, seen = Counter(), set()
     last = 0
+    explicit, implied_ids = set(), set()
     for fields in rows(directory / "crosswalk.tsv", CROSS, coverage["objects"]):
-        _, _, _, kind, cid, filename, number, start, end, _ = fields
-        table = role(kind)
-        require(cid not in seen and cid.startswith(prefix(kind)) and filename == table + ".tsv"
+        _, _, _, kind, cid, filename, number, start, end, features, *extra = fields
+        implied = kind == "Amount" and "currencyIdentifierSet" not in features.split("|")
+        table = role(kind, implied)
+        if kind == "Amount":
+            check_amount(cid, implied, extra, ids, datatypes, properties, amounts[cid])
+            (implied_ids if implied else explicit).add(cid)
+        else:
+            require(not any(extra), f"{cid}: unexpected Amount crosswalk")
+        require(cid not in seen and cid.startswith(prefix(kind, implied)) and filename == table + ".tsv"
                 and ids.get(cid) == (table, int(number)) and last + 1 == int(start) <= int(end) <= m["rows"]["annotations.tsv"]
                 and (kind == "ChoiceComponent") == (cid in choices), f"{cid}: invalid crosswalk")
         last = int(end)
@@ -145,6 +200,18 @@ def check(directory):
         counts[kind] += 1
     require(counts == coverage["classes"] == metaclasses and last == m["rows"]["annotations.tsv"],
             "class or annotation coverage mismatch")
+    if amounts:
+        require(coverage["disposition"]["Amount"] == AMOUNT_TABLES, "invalid Amount disposition")
+    require(set(datatypes) - seen == {amount_datatype(cid) for cid in explicit},
+            "unexpected generated Amount datatypes")
+    require(set(targets) - seen == {cid + suffix for cid in explicit for suffix in ("_value", "_currency")},
+            "unexpected generated Amount properties")
+    require(coverage["amounts"] == dict(
+        explicit=len(explicit), implied=len(implied_ids), named_datatypes=len(amounts),
+        value_properties=len(explicit), currency_properties=len(explicit),
+        explicit_references=sum(t in explicit for c, t in targets.items() if c in seen),
+        implied_references=sum(t in implied_ids for c, t in targets.items() if c in seen)),
+        "Amount coverage mismatch")
     log.info("validated %d objects, %d choices", len(seen), len(choices), extra={"phase": "validate"})
     return m
 

@@ -1,2 +1,3 @@
 Curie	Name	BaseDatatype	Definition	Pattern	MinLength	MaxLength	MinInclusive	MaxInclusive	MinExclusive	MaxExclusive	TotalDigits	FractionDigits
 iso20022dt:Number	Number	xsd:string			4	4						
+iso20022dt:Money_SimpleType	Money_SimpleType	xsd:decimal									12	2

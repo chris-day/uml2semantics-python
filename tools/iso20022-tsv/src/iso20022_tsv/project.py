@@ -6,10 +6,11 @@ import logging
 import re
 
 from .contract import FACETS, HEADERS
-from .schema import BASE, OPAQUE, RANGES, read_xml, role
+from .schema import BASE, OPAQUE, RANGES, amount_datatype, read_xml, role
 
 log = logging.getLogger("iso20022-tsv")
-CROSS = "Resource Path XmiId EClass Curie Table Row FirstAnnotation LastAnnotation Features".split()
+CROSS = ("Resource Path XmiId EClass Curie Table Row FirstAnnotation LastAnnotation Features "
+         "AmountDatatype DatatypeRow ValueRow CurrencyRow").split()
 
 
 def currencies(file):
@@ -56,6 +57,8 @@ class Projection:
         self.writers = {k: writer(stack, directory / (k + ".tsv"), h.split()) for k, h in HEADERS.items()}
         self.cross = writer(stack, directory / "crosswalk.tsv", CROSS)
         self.extra = Counter()
+        self.amounts = Counter(explicit=0, implied=0, named_datatypes=0, value_properties=0,
+                               currency_properties=0, explicit_references=0, implied_references=0)
         self.parents = {}
 
     def emit(self, table, *values):
@@ -94,9 +97,32 @@ class Projection:
             self.annotate(code, "iso4217", [token, number, minor])
             self.extra["iso4217_mappings"] += 1
 
+    def amount_rows(self, mode, cid, name, description, attrs, links):
+        """Return the numeric datatype and row numbers for the source crosswalk."""
+        self.amounts[mode] += 1
+        self.amounts["named_datatypes"] += 1
+        if mode == "implied":
+            # The primary declaration already holds the decimal facets.
+            return cid, self.counts["datatypes"], "", ""
+
+        dt = amount_datatype(cid)
+        self.emit("datatypes", dt, name + "_SimpleType", "xsd:decimal", description, *facets(attrs))
+        self.emit("attribute", cid, cid + "_value", "value", dt, "1", "1", "", *facets({}))
+        self.amounts["value_properties"] += 1
+        value_row = self.counts["attribute"]
+        currency_row = ""
+        # Failed resolution in diagnostic mode leaves the currency row blank.
+        for target in links["currencyIdentifierSet"]:
+            self.emit("attribute", cid, cid + "_currency", "currency", target, "1", "1", "", *facets({}))
+            self.amounts["currency_properties"] += 1
+            currency_row = self.counts["attribute"]
+        return dt, self.counts["datatypes"], value_row, currency_row
+
     def project(self, row, a, links):
         kind, cid, owner = row["kind"], row["cid"], row["parent"]
-        table = role(kind)
+        mode = self.ix.amounts.get(cid)
+        table = role(kind, implied=mode == "implied")
+        amount_rows = ("", "", "", "")
         # Native columns consume single-valued scalar children like XML attributes.
         original = a
         a = {k: v[0] if isinstance(v, list) and len(v) == 1 and
@@ -115,12 +141,14 @@ class Projection:
             targets = list(dict.fromkeys(v for k in keys for v in links.get(k, [])))
             if len(targets) != 1 or not owner:
                 error("range", "expected one range and a containing class")
+            if len(targets) == 1 and targets[0] in self.ix.amounts:
+                self.amounts[self.ix.amounts[targets[0]] + "_references"] += 1
             low, high = a.get("minOccurs", "0"), a.get("maxOccurs", "*")
             if not valid_bounds(low, high):
                 error("minOccurs/maxOccurs", "invalid bounds")
             self.emit(table, owner, cid, name, targets[0] if targets else "", low, high, description, *facets(a))
         elif table == "datatypes":
-            base = BASE[kind]
+            base = "decimal" if mode == "implied" else BASE[kind]
             if kind == "SchemaType":
                 field = self.ix.schema.fields[kind]["kind"]
                 default = field.get("defaultValueLiteral", self.ix.schema.enum_defaults.get(field["target"]))
@@ -146,13 +174,11 @@ class Projection:
                                                 links.get("impactedMessageBuildingBlocks"))):
                 error("impactedElements", "missing XOR owner or members")
             self.emit(table, cid, name, "|".join(parents), description, choices, semantics)
-            if kind == "Amount":
-                self.emit("attribute", cid, cid + "_value", "value", "xsd:decimal", "1", "1", "", *facets(a))
-                for target in links.get("currencyIdentifierSet", []):
-                    self.emit("attribute", cid, cid + "_currency", "currency", target, "1", "1", "", *facets({}))
             if kind in OPAQUE:
                 self.extra["opaque_ranges"] += 1
                 self.annotate(cid, "rangePolicy", "opaque XML record")
+        if mode:
+            amount_rows = self.amount_rows(mode, cid, name, description, a, links)
         self.annotate(cid, "metaclass", kind)
         self.annotate(cid, "location", [row["resource"], row["path"], row["xid"]])
         if owner:
@@ -165,7 +191,7 @@ class Projection:
             else:
                 self.annotate(cid, key, val)
         self.cross([row["resource"], row["path"], row["xid"], kind, cid, table + ".tsv",
-                    self.counts[table], first, self.counts["annotations"], "|".join(a)])
+                    self.counts[table], first, self.counts["annotations"], "|".join(a), *amount_rows])
 
     def run(self):
         log.info("projecting seven tables", extra={"phase": "project"})

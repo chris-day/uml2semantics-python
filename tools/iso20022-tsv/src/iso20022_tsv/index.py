@@ -109,6 +109,16 @@ class Reader:
             attrs.setdefault(key, []).append("".join(item["text"]))
             return
         ix = self.index
+        if kind == "Amount":
+            # A currency reference may be an href child, only known at end-tag.
+            # Finalise the ID before resolving forward references in pass two.
+            if "currencyIdentifierSet" not in item["attrs"]:
+                old = item["id"]
+                item["id"] = prefix(kind, implied=True) + old.split(":", 1)[1]
+                ix.db.execute("update objects set parent=? where parent=?", (item["id"], old))
+                ix.amounts[item["id"]] = "implied"
+            else:
+                ix.amounts[item["id"]] = "explicit"
         for key, value in item["attrs"].items():
             f = ix.schema.fields[kind].get(key)
             if not f or f["child"]:
@@ -139,6 +149,7 @@ class Index:
         if len(self.resources) != len(inputs):
             raise ValueError("ambiguous logical resource names")
         self.stats = Counter(objects=0, explicit_ids=0, idless=0, duplicates=0, scalar_children=0, errors=0)
+        self.amounts = {}
         self.idless_classes = Counter()
         self.classes, self.features, self.forms = Counter(), Counter(), Counter()
         db.executescript("""

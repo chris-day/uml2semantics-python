@@ -5,8 +5,8 @@ import re
 import shlex
 from urllib.parse import urlsplit
 
-VERSION = "0.5.0"
-CONSUMER = "uml2semantics 0.9.31 (dab0c06659c89144ce9705ea2045085510f8bf65)"
+VERSION = "0.6.0"
+CONSUMER = "uml2semantics 0.9.31 (1d7975d79e3b4011c88c27f3d230946fcdbb613e)"
 FIXED = {
     "xsd": "http://www.w3.org/2001/XMLSchema#",
     "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",

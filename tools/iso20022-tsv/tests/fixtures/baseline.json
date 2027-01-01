@@ -6,6 +6,15 @@
   },
   "coverage": {
     "objects": 496896,
+    "amounts": {
+      "explicit": 14,
+      "implied": 3,
+      "named_datatypes": 17,
+      "value_properties": 14,
+      "currency_properties": 14,
+      "explicit_references": 5825,
+      "implied_references": 746
+    },
     "classes": {
       "SemanticMarkupElement": 166711,
       "MessageAttribute": 65622,

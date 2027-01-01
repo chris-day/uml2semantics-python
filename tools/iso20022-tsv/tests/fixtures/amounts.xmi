@@ -1,0 +1,17 @@
+<i:Repository xmlns:i="urn:iso:std:iso:20022:2013:ecore" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmi:id="root">
+  <dataDictionary xmi:id="dict">
+    <topLevelDictionaryEntry xsi:type="i:MessageComponent" xmi:id="Payment" name="Payment">
+      <messageElement xsi:type="i:MessageAttribute" xmi:id="gross" name="Gross" simpleType="Money" minOccurs="0" maxOccurs="1"/>
+      <messageElement xsi:type="i:MessageAttribute" xmi:id="net" name="Net" simpleType="//@dataDictionary/@topLevelDictionaryEntry.2" minOccurs="1" maxOccurs="1"/>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:Amount" xmi:id="Money" name="Money" definition="Currency supplied" minInclusive="0" totalDigits="18" fractionDigits="5">
+      <constraint xmi:id="minor" name="MinorUnit" definition="Check minor units."/>
+      <currencyIdentifierSet href="#Ccy"/>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:Amount" xmi:id="Local" name="Local" definition="Currency implied" totalDigits="20" fractionDigits="19" maxExclusive="10">
+      <minInclusive>0</minInclusive>
+      <constraint xmi:id="rule" name="Limit" definition="Check local limit."/>
+    </topLevelDictionaryEntry>
+    <topLevelDictionaryEntry xsi:type="i:CodeSet" xmi:id="Ccy" name="ActiveCurrencyCode"/>
+  </dataDictionary>
+</i:Repository>

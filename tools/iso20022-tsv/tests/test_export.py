@@ -164,6 +164,8 @@ def test_help_reference_and_workflow(tmp_path):
         assert set(flags) == shared | options
         assert all(flag in help_text for flag in options | shared)
         assert "Exit codes" in detail
+    assert "currencyIdentifierSet" in cli("export", "--help").stdout
+    assert "Amount facets" in cli("validate", "--help").stdout
     prefix_help = cli("default-prefixes", "-h").stdout
     assert all(iri in prefix_help for iri in DEFAULTS.values())
 
@@ -179,7 +181,7 @@ def test_help_reference_and_workflow(tmp_path):
 
 def test_commands(tmp_path):
     assert "usage:" in cli(code=2).stderr
-    assert cli("--version").stdout.strip() == "0.5.0"
+    assert cli("--version").stdout.strip() == "0.6.0"
     for cmd in ("export", "inspect", "validate", "default-prefixes"):
         assert "Example" in cli(cmd, "-h").stdout
         cli(cmd, code=2)
@@ -201,7 +203,7 @@ def test_commands(tmp_path):
 
 @pytest.mark.skipif(not shutil.which("iso20022-tsv"), reason="no installed console script")
 def test_entry():
-    assert subprocess.check_output(["iso20022-tsv", "--version"], text=True).strip() == "0.5.0"
+    assert subprocess.check_output(["iso20022-tsv", "--version"], text=True).strip() == "0.6.0"
 
 
 @pytest.mark.parametrize("change", [

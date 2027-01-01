@@ -18,6 +18,7 @@ def test_corpus(tmp_path):
         assert digest(path) == baseline["sha256"][path.name], "different model revision"
     a, b = [export(schema, source, tmp_path / name, iso4217=iso) for name in ("a", "b")]
     assert a == b
+    assert digest(tmp_path / "a" / "manifest.json") == digest(tmp_path / "b" / "manifest.json")
     for key, value in baseline["coverage"].items():
         assert a["coverage"][key] == value
     assert a["coverage"]["enrichment"]["iso4217_mappings"] == 534

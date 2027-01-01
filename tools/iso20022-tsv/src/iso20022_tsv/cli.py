@@ -106,8 +106,11 @@ def parser():
                   "class.tsv, attribute.tsv, enumeration.tsv, enumerationIndividuals.tsv,\n"
                   "datatypes.tsv, annotationProperties.tsv, annotations.tsv, manifest.json,\n"
                   "coverage.json, crosswalk.tsv, diagnostics.jsonl and prefixes.json.\n"
-                  "Without --namespace-prefixes, prefixes.json contains all built-in bindings.",
-        "validate": "Checks hashes, rows, references, multiplicities and choices. Success prints\n"
+                  "Without --namespace-prefixes, prefixes.json contains all built-in bindings.\n"
+                  "Amounts use named decimal datatypes. Only Amounts with a currencyIdentifierSet\n"
+                  "also generate a class with required value and currency properties.",
+        "validate": "Checks hashes, rows, references, multiplicities, choices, Amount facets,\n"
+                    "property ranges and crosswalk coverage. Success prints\n"
                     "a ksh command template with --prefixes filled from the verified bundle.\n"
                     "Set <ONTOLOGY_IRI_HERE> to the ontology IRI before running it.\n"
                     "Validation does not run UML2Semantics.",

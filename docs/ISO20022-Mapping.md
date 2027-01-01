@@ -2,16 +2,16 @@
 
 [`iso20022-tsv export`](ISO20022-CLI.md) writes the seven tables below.
 
-Each source object has a single declaration. The XML metamodel describes the
+Each source object has one primary row in the crosswalk. The XML metamodel describes the
 features to read. Only explicit domain generalizations become parent classes.
 
 | File | Source and interpretation |
 | --- | --- |
-| `class.tsv` | BusinessComponent, MessageDefinition, MessageComponent, ChoiceComponent and Amount. Other objects without a native row become metamodel record classes. `superType` and inverse `subType` supply business parents. |
-| `attribute.tsv` | Business and message attributes, association ends and building blocks use the containing class and resolved type. Amount adds a required decimal value with facets and a required currency property when the source names a currency range. |
+| `class.tsv` | BusinessComponent, MessageDefinition, MessageComponent, ChoiceComponent and explicit-currency Amount. Other objects without a native row become metamodel record classes. `superType` and inverse `subType` supply business parents. |
+| `attribute.tsv` | Business and message attributes, association ends and building blocks use the containing class and resolved type. An explicit-currency Amount adds required value and currency properties. |
 | `enumeration.tsv` | CodeSet declarations, including traced and external sets. |
 | `enumerationIndividuals.tsv` | Codes belong to the containing set. The token is `codeName` when supplied. The source label survives in annotations. |
-| `datatypes.tsv` | Named XSD-based ranges and facets. Fixed length sets both length bounds. |
+| `datatypes.tsv` | Named XSD-based ranges and facets, including the decimal type for every Amount. Fixed length sets both length bounds. |
 | `annotationProperties.tsv` | Declared vocabulary for source fields, locations, ordering and ownership. |
 | `annotations.tsv` | Metaclass, location, owner, lexical values, resolved links, constraints, markup, catalogue relationships, versions, traces and enrichment. |
 
@@ -30,6 +30,45 @@ References use resource-local IDs, URI fragments or EMF paths such as
 `//@dataDictionary/@topLevelDictionaryEntry.2`. Additional resources remain
 distinct even if IDs match. MX input supplies explicit links and declarations.
 It does not cause a join on similar names.
+
+## Amounts and currency
+
+Starting with v0.6.0, the exporter uses the optional Ecore reference
+`Amount.currencyIdentifierSet` to decide how to represent a monetary value.
+The Amount name and the availability of ISO 4217 enrichment have no bearing
+on this decision. An unresolved currency reference fails strict export.
+
+| Source | Primary row for XMI ID `A` | Range of a property referring to `A` |
+| --- | --- | --- |
+| Currency supplied | Class `iso20022:A` | The class, via an OWL object property |
+| Currency implied by context | Datatype `iso20022dt:A` | The named decimal, via an OWL data property |
+
+An explicit Amount has two properties, each with multiplicity `1..1`.
+
+- `iso20022:A_value` uses the named datatype `iso20022dt:A_SimpleType`.
+- `iso20022:A_currency` uses the exact range resolved from `currencyIdentifierSet`.
+  For example, draft 2.4.0 links `ActiveOrHistoricCurrencyAnd19DecimalAmount`
+  to `ActiveCurrencyCode` despite the wording of the Amount name.
+
+Both forms carry the inherited decimal bounds and precision in `datatypes.tsv`.
+The value property has empty facet cells. UML2Semantics can then reuse the
+named datatype in the property range and cardinality restriction. An implied
+Amount has no wrapper class, value property or currency property.
+
+The primary row retains the source annotations and owns the original
+constraints. A rule such as `CurrencyAmount` can depend on the currency's
+minor units. Preserving that rule as a record does not enforce it in OWL.
+
+In `crosswalk.tsv`, follow `AmountDatatype` and `DatatypeRow` to the numeric
+declaration. For explicit currencies, `ValueRow` and `CurrencyRow` point into
+`attribute.tsv`. These columns are empty for implied currencies. The
+`amounts` section in `coverage.json` and `manifest.json` under `coverage` reports source
+counts, incoming property references and generated rows separately.
+`disposition.Amount` lists the tables used by each form.
+
+Regenerate older bundles before validating them with v0.6.0. Consumers
+using implied Amount IRIs must switch from `iso20022:` to `iso20022dt:`
+and read the decimal directly. See the [worked example](ISO20022-Examples.md#explicit-and-implied-currencies).
 
 ## Ranges and alternatives
 

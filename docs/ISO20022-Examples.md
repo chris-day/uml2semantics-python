@@ -49,6 +49,33 @@ The fixture also has two Xor rules on Account. The property currency participate
 in both. Inspect `feature_ordered_impactedElements` to see each group's order.
 Account has no ChoiceOf cell content.
 
+## Explicit and implied currencies
+
+Run from the repository root with the virtual environment active. This fixture
+contains a payment with two monetary fields and two source constraints.
+
+```ksh
+fixtures=tools/iso20022-tsv/tests/fixtures
+amounts=$(mktemp -d)/amounts
+iso20022-tsv export --ecore "$fixtures/model.ecore" \
+    --repository "$fixtures/amounts.xmi" --bundle-dir "$amounts"
+iso20022-tsv validate --bundle-dir "$amounts"
+cat "$amounts/datatypes.tsv"
+cat "$amounts/attribute.tsv"
+```
+
+| Field | Range | Interpretation |
+| --- | --- | --- |
+| Gross | `iso20022:Money` | Optional object with one value and one currency |
+| Money.value | `iso20022dt:Money_SimpleType` | Nonnegative decimal with at most 18 digits and 5 fractional digits |
+| Money.currency | `iso20022:Ccy` | The code set named by the source reference |
+| Net | `iso20022dt:Local` | Required decimal in the interval [0, 10), with at most 20 digits and 19 fractional digits |
+
+Follow the [mapping guide](ISO20022-Mapping.md#amounts-and-currency) to trace
+each declaration. The `MinorUnit` constraint belongs to `Money` and the
+`Limit` constraint belongs to `Local`. The two synthetic properties carry
+no decimal facets.
+
 ## Override one namespace
 
 This example changes only `iso20022`. See [namespace prefixes and CURIEs](ISO20022-Namespaces.md)

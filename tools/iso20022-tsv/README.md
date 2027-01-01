@@ -1,4 +1,4 @@
-# ISO 20022 TSV exporter 0.5.0
+# ISO 20022 TSV exporter 0.6.0
 
 See the [walkthrough](../../docs/ISO20022.md), [CLI](../../docs/ISO20022-CLI.md),
 [namespace prefixes and CURIEs](../../docs/ISO20022-Namespaces.md),
@@ -55,71 +55,77 @@ assert validate("new-bundle") == manifest
 
 ## Local acceptance record
 
-The tested consumer was the editable UML2Semantics 0.9.31 checkout at
-`dab0c06659c89144ce9705ea2045085510f8bf65` on Ubuntu 26.04.1 with Python
-3.14.10. The existing venv lacked setuptools and wheel, so acceptance used
-the module invocation. No dependency changes were made.
-
-The independently counted inventory and SHA-256 input fingerprints are in
-[baseline.json](tests/fixtures/baseline.json). The full draft yielded 496,896
-objects across 47 classes, 2,429 scalar children, 336 class/feature combinations,
-636,744 resolved references, 4,345 choices and 322 explicit XOR records.
-No duplicate IDs or unresolved references were reported. Ten XML types use
-the opaque range policy. The 178 active currencies produced 534 mappings.
-Spot checks included GBP 826, EUR 978 and JPY 392.
+The tested consumer was UML2Semantics 0.9.31 at
+`1d7975d79e3b4011c88c27f3d230946fcdbb613e` on Ubuntu 26.04.1 with
+Python 3.14.10. The [input fingerprints](tests/fixtures/baseline.json)
+identify the draft 2.4.0 repository, Ecore model and ISO 4217 file.
+The full bundle covers 496,896 objects across 47 classes, 2,429 scalar
+children, 4,345 choices, 322 explicit XOR records and 534 ISO 4217 mappings.
+There were no diagnostics. Repeat exports produced matching file hashes,
+including manifest SHA-256
+`75be389047c14ae791369d120e4bebe8460c8729eea9695691d9034ee5ab2888`.
 
 | File | Data rows |
 | --- | ---: |
-| class.tsv | 292,515 |
-| attribute.tsv | 150,643 |
+| class.tsv | 292,512 |
+| attribute.tsv | 150,640 |
 | enumeration.tsv | 4,208 |
 | enumerationIndividuals.tsv | 49,756 |
-| datatypes.tsv | 339 |
+| datatypes.tsv | 356 |
 | annotationProperties.tsv | 131 |
 | annotations.tsv | 4,022,640 |
 
-Concurrent runs took 149.68 and 149.33 seconds with peak RSS of 307,544 and
-305,652 KiB. Each temporary SQLite file measured 442,114,048 bytes during
-projection. Staging used about 741 MiB per bundle. All output files compared
-byte-for-byte equal, including manifest SHA-256
-`149518b3a15c586c3e4de916ea58d3f0821078d967109a47a9e3cb25c1c431da`.
+### Amounts in v0.6.0
 
-## Full-corpus RDF results
+The exporter projects 14 Amounts with explicit currencies as classes
+with required value and currency properties. Each numeric value uses a
+named restricted decimal datatype with the suffix `_SimpleType`. The
+three implied Amounts are themselves named decimal datatypes.
+See the [mapping guide](../../docs/ISO20022-Mapping.md#amounts-and-currency)
+for the crosswalk and migration details.
 
-The validated seven-table bundle was converted with the unmodified 0.9.31
-CLI using the manifest namespaces and the provisional ontology IRI
-`https://example.org/iso20022/draft/2.4.0`. The run took 12 minutes 58 seconds
-with peak RSS of 10,343,052 KiB. The 552,774,065-byte Turtle file had SHA-256
-`b22e0663f4c5d6d0205c9dbd4fbedec9a293be993eeb670673cfb09f9c4a45be`.
-This identifies one run. Blank node identifiers may vary across conversions.
+An independent comparison with the source XML confirmed all 51 decimal
+facets, 5,825 incoming references to classes, 746 incoming references to
+datatypes and all 14 currency targets. The six `CurrencyAmount` constraints
+retain their original owners. Compared with the v0.5.0 bundle, all
+4,022,640 annotation rows match after substituting the three implied
+Amount CURIEs.
 
-Apache Jena 6.2.0 RIOT independently parsed 6,444,156 triples without
-warnings. A local comparison of its N-Triples output against the source
-tables verified the following.
+## OWL API interoperability
 
-- All class, enumeration, individual, datatype and annotation property
-  declarations matched, including 509 parent links and 49,756 code memberships.
-- All 150,643 properties had matching domains, ranges and restriction bounds.
-  The comparison covered 515 facet values across 263 named types and 17 inline
-  decimal ranges. It checked emitted predicates and values only. The converter
-  uses unqualified cardinality predicates alongside `owl:onClass` or
-  `owl:onDataRange`.
-- All 11,969 alternative restrictions matched their owning choices in source
-  order. No members were skipped. All 4,345 exclusive groups also contained
-  the owning class in the disjoint list.
-- All 4,022,640 annotation assertions matched after expanding CURIEs and
-  comparing typed string values. These included 22,441 trace links and
-  ordered membership records for all 322 explicit XOR groups.
+Use a JDK and set `OWLAPI_CP` to the classpath for one OWL API distribution
+with its dependencies, including Rio Turtle. Run once per version from the
+checkout root. Supply a validated bundle and the Turtle generated from it
+with the bundle's namespace bindings. The optional test needs enough heap
+for the full ontology. The Python exporter itself has no Java dependency.
 
-The original conversion reported 35 apparent undeclared prefixes from
-colons in 75 human-readable labels. After the converter's prefix validation
-fix, the full bundle passed strict model validation. A separate strict CLI
-conversion of the 75 affected classes preserved every label. Removing the
-`iso20022mm` binding flagged only that missing prefix.
+```ksh
+bundle=/var/software/output/iso20022-tsv-v0.6.0
+check=tools/iso20022-tsv/tests/interop
+work=$(mktemp -d)
+python "$check/expected.py" "$bundle" > "$work/expected.tsv"
+javac -cp "$OWLAPI_CP" -d "$work" "$check/CheckAmounts.java"
+java -Xmx36g -cp "$work:$OWLAPI_CP" CheckAmounts "$bundle.ttl" "$work/expected.tsv"
+```
 
-RDFLib also warned about `anySimpleType` in its XSD
-vocabulary. The emitted base IRI was verified as
-`http://www.w3.org/2001/XMLSchema#anySimpleType`.
+The check loads the whole ontology using `RioTurtleDocumentFormat`.
+It rejects OWL API error datatypes and checks named decimal definitions,
+facet values, property ranges and exact cardinalities against the TSVs.
+Review the parser log for malformed lists as well.
+
+The full strict conversion used the manifest prefixes and ontology IRI
+`http://iso20022.example/ontology`. The 552,784,059-byte Turtle file from
+this run had SHA-256
+`2bad97906247abfc5b48ee2dce83af8782bcb166aaac7655bbd856b34f392a1b`.
+Blank node identifiers may change between conversions.
+
+OWL API 4.5.29 and 5.5.1 each loaded 5,769,637 axioms without malformed
+list warnings or error datatypes. Both verified all 17 decimal definitions,
+51 facets, 760 data property ranges, 5,839 object property ranges and 28
+exact cardinalities. The ranges include the 14 value and 14 currency
+properties as well as all 6,571 incoming references. These checks cover
+parser interoperability and Amount structure. RDFLib still warns about
+`xsd:anySimpleType` during conversion.
 
 ## Deferred exclusive choice check
 
@@ -136,7 +142,7 @@ restrictions. The inclusive control checks that no disjoint list is emitted.
 Only the separate exclusive disjointness assertion is marked as skipped.
 
 Conversion of the synthetic bundle with default and overridden namespaces
-verified the emitted property restrictions, annotations and facets. A
+verified the emitted property restrictions, annotations and facets. An earlier
 373-triple sample from the full draft reproduced the contradiction on
 ATMCommandParameters1Choice with all three 1..1 restrictions present.
 The sample also verified an Account trace, semantic markup, catalogue

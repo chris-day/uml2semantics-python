@@ -21,7 +21,7 @@ See the [how-to](ISO20022.md) to run the workflow with the bundled fixture.
 | `default-prefixes` | `-o FILE` or `--output-file FILE` | [Save all eight built-in bindings](ISO20022-Namespaces.md#generate-a-default-prefix-file) as JSON in a new file. |
 | `inspect` | `--ecore PATH --repository PATH` | EClass, feature, ID and reference counts plus diagnostic samples. Writes no bundle. |
 | `export` | `--ecore PATH --repository PATH --bundle-dir DIR` | Write the TSVs, `prefixes.json` and reports. Use `-o DIR` as shorthand for `--bundle-dir DIR`. |
-| `validate` | `--bundle-dir DIR` | Checks inventory, hashes, rows, joins, multiplicities and choices. Prints the effective map and converter command with `--prefixes` filled in. |
+| `validate` | `--bundle-dir DIR` | Checks inventory, hashes, rows, joins, multiplicities, choices and [Amount mappings](ISO20022-Mapping.md#amounts-and-currency). Prints the effective map and converter command with `--prefixes` filled in. |
 
 Both source commands accept repeated `--companion-resource PATH` and
 `--work-dir DIR` for the temporary SQLite index. The default is the system

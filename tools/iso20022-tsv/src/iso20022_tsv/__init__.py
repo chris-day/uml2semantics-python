@@ -12,7 +12,7 @@ import tempfile
 from .contract import CONSUMER, VERSION, HEADERS, REPORTS, digest, prefixes, read_json
 from .index import Index
 from .project import Projection
-from .schema import Schema, role
+from .schema import AMOUNT_TABLES, Schema, role
 from .validate import validate
 
 log = logging.getLogger("iso20022-tsv")
@@ -124,6 +124,9 @@ def export(ecore, repository, output_dir, companion_resource=(), work_dir=None, 
                             feature_disposition="annotations.tsv by key or child ownerRecord and location",
                             xor_policy="preserved without logical enforcement",
                             enrichment=dict(mapper.extra))
+        coverage["amounts"] = dict(mapper.amounts)
+        if ix.amounts:
+            coverage["disposition"]["Amount"] = {key: list(tables) for key, tables in AMOUNT_TABLES.items()}
         write_json(directory / "coverage.json", coverage)
         manifest = dict(version=VERSION, consumer=CONSUMER, inputs=fingerprints,
                         namespace_prefixes=mapping, namespace_prefix_version=VERSION,
