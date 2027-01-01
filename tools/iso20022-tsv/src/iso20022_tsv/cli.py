@@ -52,16 +52,19 @@ def parser():
                        help="Directory for the SQLite index (default: system temporary directory).")
 
     output, group = option_section("Export options (export only)")
-    group.add_argument("-o", "--output-dir", type=Path, required=True, metavar="DIR",
-                       help="Required. New bundle directory. Must be unused even for a dry run.")
+    group.add_argument("--bundle-dir", "-o", type=Path, required=True, metavar="DIR",
+                       help="Required. Destination directory. Use --overwrite if it already exists.")
+    group.add_argument("--overwrite", action="store_true",
+                       help="Replace the entire directory after a successful export, deleting all old contents. "
+                            "Dry runs and incomplete exports leave it intact.")
     group.add_argument("--mx-repository", type=Path, metavar="FILE",
                        help="Index an MX repository to resolve explicit references.")
     group.add_argument("--iso4217", type=Path, metavar="FILE",
                        help="Enrich eligible currency CodeSets from ISO 4217 XML.")
     group.add_argument("--namespace-prefixes", type=Path, metavar="FILE",
-                       help="Override namespace IRIs with UTF-8 JSON. Omitted keys keep their defaults.")
+                       help="Copy this UTF-8 JSON file into the bundle as prefixes.json. Omitted keys keep their defaults.")
     group.add_argument("--diagnostic", action="store_true",
-                       help="Publish an incomplete bundle on recoverable errors and exit 1.")
+                       help="On recoverable errors, publish an incomplete bundle to a new directory only and exit 1.")
     group.add_argument("--dry-run", action="store_true",
                        help="Stage and check the export without publishing, even with --diagnostic.")
 
@@ -90,7 +93,7 @@ def parser():
     examples = {
         "inspect": f"iso20022-tsv inspect {model}",
         "default-prefixes": "iso20022-tsv default-prefixes -o prefixes.json",
-        "export": f"iso20022-tsv export {model} \\\n    --iso4217 ISO-4217.xml --namespace-prefixes prefixes.json -o bundle -v",
+        "export": f"iso20022-tsv export {model} \\\n    --iso4217 ISO-4217.xml --namespace-prefixes prefixes.json --bundle-dir bundle -v",
         "validate": "iso20022-tsv validate --bundle-dir bundle --summary-format json",
     }
     notes = {
@@ -102,10 +105,11 @@ def parser():
         "export": "Strict mode publishes only after successful validation. The bundle contains\n"
                   "class.tsv, attribute.tsv, enumeration.tsv, enumerationIndividuals.tsv,\n"
                   "datatypes.tsv, annotationProperties.tsv, annotations.tsv, manifest.json,\n"
-                  "coverage.json, crosswalk.tsv and diagnostics.jsonl.",
+                  "coverage.json, crosswalk.tsv, diagnostics.jsonl and prefixes.json.\n"
+                  "Without --namespace-prefixes, prefixes.json contains all built-in bindings.",
         "validate": "Checks hashes, rows, references, multiplicities and choices. Success prints\n"
-                    "namespace_prefixes and a ksh command template. Replace each <URL_HERE>\n"
-                    "with its namespace IRI and set <ONTOLOGY_IRI_HERE> before running it.\n"
+                    "a ksh command template with --prefixes filled from the verified bundle.\n"
+                    "Set <ONTOLOGY_IRI_HERE> to the ontology IRI before running it.\n"
                     "Validation does not run UML2Semantics.",
     }
     root = argparse.ArgumentParser(
@@ -170,14 +174,18 @@ def main(argv=None):
             result.update(inspect(**options))
             code = int(bool(result["errors"]))
         else:
-            m = export(**options) if args.action == "export" else validate(**options)
+            if args.action == "export":
+                options["output_dir"] = options.pop("bundle_dir")
+                m = export(**options)
+            else:
+                m = validate(**options)
             result.update(rows=m["rows"], objects=m["coverage"]["objects"], diagnostics=m["diagnostics"])
             code = int(bool(m["diagnostics"]))
             if args.action == "validate":
                 result.update(bundle_dir=str(args.bundle_dir), namespace_prefixes=m["namespace_prefixes"],
                               uml2semantics_command_template=command(args.bundle_dir, m["namespace_prefixes"]))
             elif not args.dry_run:
-                result.update(output_dir=str(args.output_dir))
+                result.update(bundle_dir=str(args.bundle_dir))
         log.info("finished in %.2fs", time.monotonic() - start)
     except KeyboardInterrupt:
         code = 130
@@ -193,7 +201,7 @@ def main(argv=None):
             handler.close()
             log.removeHandler(handler)
     if code:
-        result["status"] = "incomplete" if result.get("output_dir") else "failed"
+        result["status"] = "incomplete" if result.get("bundle_dir") else "failed"
     if args.summary_format == "json":
         print(json.dumps(result, ensure_ascii=False))
     else:

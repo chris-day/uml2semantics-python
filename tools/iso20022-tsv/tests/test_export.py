@@ -66,6 +66,69 @@ def test_default_prefixes_protects_output(tmp_path):
     cli("default-prefixes", "-o", tmp_path / "missing" / "prefixes.json", code=3)
 
 
+def test_bundle_dir_overwrite(tmp_path):
+    dest = tmp_path / "my bundle"
+    args = ["export", *INPUT, "--bundle-dir", dest, "--summary-format", "json"]
+    result = json.loads(cli(*args, "--overwrite").stdout)
+    assert result["bundle_dir"] == str(dest)
+    stale = dest / "stale" / "old.txt"
+    stale.parent.mkdir()
+    stale.write_text("old")
+    cli(*args, code=3)
+    cli(*args, "--overwrite", "--dry-run")
+    assert stale.read_text() == "old"
+    cli(*args, "--overwrite", "--iso4217", ISO)
+    assert not stale.parent.exists()
+    assert validate(dest)["coverage"]["enrichment"]["iso4217_mappings"] > 0
+    assert list(tmp_path.iterdir()) == [dest]
+    cli("export", *INPUT, "--output-dir", dest, code=2)
+
+
+def test_overwrite_failed_export(tmp_path):
+    dest = tmp_path / "bundle"
+    old = export(E, X, dest)
+    bad = tmp_path / "bad.xmi"
+    bad.write_text(X.read_text().replace('type="Account"', 'type="absent.xmi#id"'))
+    for flags in ([], ["--diagnostic"]):
+        cli("export", "--ecore", E, "--repository", bad, "-o", dest, "--overwrite", *flags, code=1)
+        assert validate(dest) == old
+
+
+def test_overwrite_unsafe_destinations(tmp_path, monkeypatch):
+    work = tmp_path / "cwd"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    dest = tmp_path / "bundle"
+    dest.mkdir()
+    marker = dest / "input.json"
+    marker.write_text("{}")
+    link = tmp_path / "link"
+    link.symlink_to(dest, target_is_directory=True)
+    for path in (marker, link, Path.cwd()):
+        with pytest.raises(ValueError, match="cannot overwrite"):
+            export(E, X, path, overwrite=True)
+    with pytest.raises(ValueError, match="protected path"):
+        export(E, X, dest, namespace_prefixes=marker, overwrite=True)
+    assert marker.read_text() == "{}" and link.is_symlink()
+
+
+def test_overwrite_restores_bundle_on_publish_error(tmp_path, monkeypatch):
+    dest = tmp_path / "bundle"
+    old = export(E, X, dest)
+    rename = Path.rename
+
+    def fail_publish(self, target):
+        if target == dest and self.parent.name.startswith(".iso-stage-"):
+            raise OSError("publication failed")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", fail_publish)
+    with pytest.raises(OSError, match="publication failed"):
+        export(E, X, dest, overwrite=True)
+    assert validate(dest) == old
+    assert list(tmp_path.iterdir()) == [dest]
+
+
 def test_golden(tmp_path):
     folder = tmp_path / "result"
     manifest = export(E, X, folder, iso4217=ISO)
@@ -90,7 +153,7 @@ def test_help_reference_and_workflow(tmp_path):
     source = {"--ecore", "--repository", "--companion-resource", "--work-dir"}
     commands = {
         "inspect": source,
-        "export": source | {"--output-dir", "--iso4217", "--mx-repository",
+        "export": source | {"--bundle-dir", "--overwrite", "--iso4217", "--mx-repository",
                             "--namespace-prefixes", "--dry-run", "--diagnostic"},
         "validate": {"--bundle-dir"},
         "default-prefixes": {"--output-file"},
@@ -160,6 +223,7 @@ def test_diagnostic(tmp_path):
     bad, dest = tmp_path / "bad", tmp_path / "bundle"
     bad.write_text(X.read_text().replace('type="Account"', 'type="absent.xmi#id"'))
     cli("export", "--ecore", E, "--repository", bad, "-o", dest, "--diagnostic", code=1)
+    assert json.loads((dest / "prefixes.json").read_text()) == DEFAULTS
     assert "absent.xmi#id" in (dest / "diagnostics.jsonl").read_text()
     for fmt in ("json", "text"):
         response = cli("validate", "--bundle-dir", dest, "--summary-format", fmt, code=1)
@@ -187,6 +251,7 @@ def test_collision(tmp_path):
 
 
 @pytest.mark.parametrize("filename,old,new", [
+    ("prefixes.json", "http://iso20022.org/", "https://example.org/"),
     ("class.tsv", "debit|iso20022:credit", "debit|iso20022:number"),
     ("attribute.tsv", "\t1\t1\t", "\t2\t1\t"),
     ("attribute.tsv", "iso20022dt:Number", "iso20022dt:missing"),
@@ -203,6 +268,28 @@ def test_tamper(tmp_path, filename, old, new):
     m["sha256"][filename] = digest(file)
     (folder / "manifest.json").write_text(json.dumps(m))
     with pytest.raises(ValueError):
+        validate(folder)
+
+
+def test_missing_prefix_file(tmp_path):
+    folder = tmp_path / "out"
+    export(E, X, folder)
+    (folder / "prefixes.json").unlink()
+    result = cli("validate", "--bundle-dir", folder, code=1)
+    assert "prefixes.json" in result.stderr
+    assert "uml2semantics" not in result.stdout
+
+
+def test_prefix_input_fingerprint(tmp_path):
+    source = tmp_path / "custom.json"
+    source.write_text('{"iso20022":"urn:example:"}')
+    folder = tmp_path / "out"
+    manifest = export(E, X, folder, namespace_prefixes=source)
+    bundled = folder / "prefixes.json"
+    bundled.write_text(source.read_text() + "\n")
+    manifest["sha256"]["prefixes.json"] = digest(bundled)
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="differs from supplied file"):
         validate(folder)
 
 
@@ -251,9 +338,15 @@ def test_rendered_command(tmp_path, override):
 
     config = tmp_path / "map"
     mapping = {"iso20022": "https://example.org/payments/", "extra": "urn:extra:"} if override else {}
-    config.write_text(json.dumps(mapping))
     folder = tmp_path / "route's examples"
-    cli("export", *INPUT, "--iso4217", ISO, "--namespace-prefixes", config, "-o", folder)
+    if override:
+        config.write_bytes(json.dumps(mapping).encode() + b"\r\n")
+    else:
+        cli("default-prefixes", "-o", config)
+    options = ["--namespace-prefixes", config] if override else []
+    cli("export", *INPUT, "--iso4217", ISO, *options, "-o", folder)
+    assert (folder / "prefixes.json").read_bytes() == config.read_bytes()
+    config.unlink()
     text = cli("validate", "--bundle-dir", folder).stdout
     data = json.loads(cli("validate", "--bundle-dir", folder, "--summary-format", "json").stdout)
     template = data["uml2semantics_command_template"]
@@ -262,9 +355,8 @@ def test_rendered_command(tmp_path, override):
     for name, flag in zip(HEADERS, ("classes", "attributes", "enumerations", "enum-values", "datatypes",
                                     "annotation-properties", "annotations"), strict=True):
         assert args[args.index("--" + flag) + 1] == str(folder / (name + ".tsv"))
-    assert template.count("<URL_HERE>") == 4 + override
-    for k, v in data["namespace_prefixes"].items():
-        template = template.replace(k + "=<URL_HERE>", k + "=" + v)
+    assert "<URL_HERE>" not in template
+    assert args[args.index("--prefixes") + 1] == ";".join(f"{k}={v}" for k, v in prefixes(mapping).items())
     result = subprocess.run(["ksh", "-c", template.replace("<ONTOLOGY_IRI_HERE>", "https://example.org/test")],
                             check=True, capture_output=True, text=True)
     assert "WARNING" not in result.stderr

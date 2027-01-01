@@ -32,7 +32,7 @@ HEADERS = {
 }
 FLAGS = ("classes", "attributes", "enumerations", "enum-values", "datatypes",
          "annotation-properties", "annotations")
-REPORTS = ["coverage.json", "crosswalk.tsv", "diagnostics.jsonl"]
+REPORTS = ["prefixes.json", "coverage.json", "crosswalk.tsv", "diagnostics.jsonl"]
 
 
 def digest(path):
@@ -75,6 +75,6 @@ def command(directory, mapping):
     args = ["uml2semantics"]
     for table, flag in zip(HEADERS, FLAGS, strict=True):
         args.extend(["--" + flag, str(directory / (table + ".tsv"))])
-    bindings = ";".join(k + "=" + (v if k in FIXED else "<URL_HERE>") for k, v in mapping.items())
+    bindings = ";".join(f"{key}={iri}" for key, iri in mapping.items())
     return shlex.join(args + ["--prefixes", bindings, "--ontology-iri", "<ONTOLOGY_IRI_HERE>",
                               "--format", "turtle", "--output", str(directory) + ".ttl"])

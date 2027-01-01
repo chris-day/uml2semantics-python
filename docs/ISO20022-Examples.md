@@ -58,11 +58,11 @@ for all default bindings and how to pass them to UML2Semantics.
 print -r -- '{"iso20022":"https://example.org/payments/"}' > "$scratch/prefixes.json"
 iso20022-tsv export --ecore "$models/model.ecore" \
   --repository "$models/sample.xmi" --namespace-prefixes "$scratch/prefixes.json" \
-  -o "$scratch/payments"
+  --bundle-dir "$scratch/payments"
 iso20022-tsv validate --bundle-dir "$scratch/payments" --summary-format json
 ```
 
-The TSV identifier remains `iso20022:Route`. After substitution the converter
+The TSV identifier remains `iso20022:Route`. The generated command includes the override and all remaining defaults. The converter
 expands it to `https://example.org/payments/Route`.
 
 ## Local draft 2.4.0 corpus
@@ -75,7 +75,7 @@ Allow space for the temporary index and staged bundle.
 local_models=../ecore-fastmcp/models
 iso20022-tsv export -v --ecore "$local_models/ISO20022.ecore" \
   --repository "$local_models/ISO20022_corpus_draft_v2.4.0.iso20022" \
-  --iso4217 "$local_models/ISO-4217.xml" -o "$scratch/draft"
+  --iso4217 "$local_models/ISO-4217.xml" --bundle-dir "$scratch/draft"
 iso20022-tsv validate --bundle-dir "$scratch/draft"
 ```
 

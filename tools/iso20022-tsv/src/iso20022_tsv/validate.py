@@ -46,6 +46,15 @@ def check(directory):
     for name, sha in m["sha256"].items():
         file = directory / name
         require(file.is_file() and digest(file) == sha, f"{name}: missing or digest mismatch")
+    bundled = read_json(directory / "prefixes.json")
+    supplied = [item for item in m["inputs"] if item["role"] == "prefixes"]
+    if supplied:
+        require(len(supplied) == 1 and supplied[0]["sha256"] == m["sha256"]["prefixes.json"],
+                "prefixes.json differs from supplied file")
+        require(set(bundled) == set(keys) and prefixes(bundled) == mapping,
+                "prefixes.json overrides disagree with manifest")
+    else:
+        require(not keys and bundled == mapping, "prefixes.json must contain all default bindings")
     coverage = read_json(directory / "coverage.json")
     require(coverage == m["coverage"] and not coverage["errors"] and not coverage["duplicates"]
             and coverage["explicit_ids"] + coverage["idless"] == coverage["objects"]

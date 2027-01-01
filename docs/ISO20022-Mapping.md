@@ -58,7 +58,8 @@ The active table alone cannot reconstruct withdrawn currencies.
 
 1. Check `manifest.json` for complete status, producer and consumer versions,
    input roles and SHA-256 fingerprints, row counts, digests, effective
-   `namespace_prefixes`, override keys and diagnostics.
+   `namespace_prefixes`, override keys and diagnostics. The digest for [`prefixes.json`](ISO20022-Namespaces.md#check-the-effective-bindings)
+   covers the supplied file or the generated defaults.
 2. Compare `coverage.json` with inspection counts by class and feature.
    Containment is represented by the child's owner link and indexed path.
    Repository classes identify records and imply no subclass relationship to owners.

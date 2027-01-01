@@ -2,8 +2,11 @@
 from contextlib import ExitStack, closing
 import json
 import logging
+import os
 from pathlib import Path
+import shutil
 import sqlite3
+import stat
 import tempfile
 
 from .contract import CONSUMER, VERSION, HEADERS, REPORTS, digest, prefixes, read_json
@@ -43,26 +46,74 @@ def inspect(ecore, repository, companion_resource=(), work_dir=None):
         return inventory(ix) | {"diagnostic_samples": [json.loads(line) for _, line in zip(range(8), errors)]}
 
 
+def _destination(dest, overwrite, inputs):
+    try:
+        original = dest.lstat()
+    except FileNotFoundError:
+        return None
+    if not overwrite:
+        raise FileExistsError(f"destination already exists: {dest} (use --overwrite to replace it)")
+    if not stat.S_ISDIR(original.st_mode) or dest.is_mount():
+        raise ValueError(f"cannot overwrite a file, symbolic link or mount point: {dest}")
+    target = dest.resolve()
+    for path in [Path.cwd(), Path.home(), *inputs]:
+        if path.resolve().is_relative_to(target) or path.absolute().is_relative_to(target):
+            raise ValueError(f"cannot overwrite {dest}: contains protected path {path}")
+    return original
+
+
+def _publish(directory, dest, original):
+    if original is None:
+        if dest.exists() or dest.is_symlink():
+            raise FileExistsError(str(dest))
+        directory.rename(dest)
+        return
+
+    if not os.path.samestat(original, dest.lstat()):
+        raise ValueError(f"destination changed during export: {dest}")
+    # Keep the backup outside automatic staging cleanup so a failed restore is recoverable.
+    backup = Path(tempfile.mkdtemp(dir=dest.parent, prefix=".iso-backup-"))
+    previous = backup / "previous"
+    try:
+        dest.rename(previous)
+        try:
+            directory.rename(dest)
+        except BaseException:
+            previous.rename(dest)
+            raise
+    finally:
+        if not previous.exists():
+            backup.rmdir()
+    shutil.rmtree(backup)
+
+
 def export(ecore, repository, output_dir, companion_resource=(), work_dir=None, mx_repository=None,
-           iso4217=None, namespace_prefixes=None, diagnostic=False, dry_run=False):
+           iso4217=None, namespace_prefixes=None, diagnostic=False, dry_run=False, overwrite=False):
     dest = Path(output_dir)
-    if dest.exists() or dest.is_symlink():
-        raise FileExistsError(f"destination already exists: {dest}")
     files = list(map(Path, [repository, *companion_resource]))
     if mx_repository:
         files.append(Path(mx_repository))
-    overrides = read_json(Path(namespace_prefixes)) if namespace_prefixes else {}
-    mapping = prefixes(overrides)
-    log.debug("namespace selection %s", mapping)
-    inputs = [Path(ecore), *files] + [Path(f) for f in (iso4217, namespace_prefixes) if f]
+    inputs = [Path(ecore), *files] + ([Path(iso4217)] if iso4217 else [])
+    protected = inputs + [Path(p) for p in (namespace_prefixes, work_dir) if p]
+    original = _destination(dest, overwrite, protected)
     roles = ["ecore", "repository", *(["companion"] * len(companion_resource))]
-    roles += [name for name, value in (("mx", mx_repository), ("iso4217", iso4217),
-                                      ("prefixes", namespace_prefixes)) if value]
+    roles += [name for name, value in (("mx", mx_repository), ("iso4217", iso4217)) if value]
     fingerprints = [{"role": k, "name": p.name, "sha256": digest(p)} for k, p in zip(roles, inputs, strict=True)]
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".iso-stage-") as stage:
         directory = Path(stage) / "bundle"
         directory.mkdir()
+        prefix_file = directory / "prefixes.json"
+        overrides = {}
+        if namespace_prefixes:
+            source = Path(namespace_prefixes)
+            shutil.copyfile(source, prefix_file)
+            overrides = read_json(prefix_file)
+            fingerprints.append(dict(role="prefixes", name=source.name, sha256=digest(prefix_file)))
+        mapping = prefixes(overrides)
+        if not namespace_prefixes:
+            write_json(prefix_file, mapping)
+        log.debug("namespace selection %s", mapping)
         with ExitStack() as stack:
             errors = stack.enter_context((directory / "diagnostics.jsonl").open("w", encoding="utf8"))
             ix = index(stack, work_dir, ecore, files, errors)
@@ -94,11 +145,11 @@ def export(ecore, repository, output_dir, companion_resource=(), work_dir=None, 
                     print(json.dumps({"problem": str(exc)}), file=errors)
                 manifest.update(status="incomplete", diagnostics=1)
                 save()
+        if manifest["diagnostics"] and original is not None and diagnostic and not dry_run:
+            raise ValueError("incomplete export: use a new bundle directory for diagnostics")
         if manifest["diagnostics"] and not diagnostic:
             raise ValueError(f"{manifest['diagnostics']} source errors")
         if not dry_run:
-            if dest.exists() or dest.is_symlink():
-                raise FileExistsError(str(dest))
-            directory.rename(dest)
+            _publish(directory, dest, original)
             log.info("published %s", dest, extra={"phase": "publish"})
         return manifest

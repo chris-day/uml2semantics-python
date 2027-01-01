@@ -20,8 +20,8 @@ See the [how-to](ISO20022.md) to run the workflow with the bundled fixture.
 | --- | --- | --- |
 | `default-prefixes` | `-o FILE` or `--output-file FILE` | [Save all eight built-in bindings](ISO20022-Namespaces.md#generate-a-default-prefix-file) as JSON in a new file. |
 | `inspect` | `--ecore PATH --repository PATH` | EClass, feature, ID and reference counts plus diagnostic samples. Writes no bundle. |
-| `export` | `--ecore PATH --repository PATH -o DIR` | Strict export into a new directory. `--output-dir` is the long form. |
-| `validate` | `--bundle-dir DIR` | Checks inventory, hashes, rows, joins, multiplicities and choices. Prints the effective map and converter command on success. |
+| `export` | `--ecore PATH --repository PATH --bundle-dir DIR` | Write the TSVs, `prefixes.json` and reports. Use `-o DIR` as shorthand for `--bundle-dir DIR`. |
+| `validate` | `--bundle-dir DIR` | Checks inventory, hashes, rows, joins, multiplicities and choices. Prints the effective map and converter command with `--prefixes` filled in. |
 
 Both source commands accept repeated `--companion-resource PATH` and
 `--work-dir DIR` for the temporary SQLite index. The default is the system
@@ -33,9 +33,34 @@ temporary directory. Paths refer to local files. Network references are never fe
 | --- | --- |
 | `--iso4217 PATH` | Enrich eligible CodeSets from a currency table. |
 | `--mx-repository PATH` | Index a named MX XMI resource and resolve explicit links to it. |
-| `--namespace-prefixes PATH` | Override namespace IRIs with a UTF-8 JSON file. See [default CURIE bindings and a complete example](ISO20022-Namespaces.md). |
-| `--dry-run` | Parse, project and validate in staging. Supply an unused destination even though nothing is published. |
+| `--namespace-prefixes PATH` | Copy a UTF-8 JSON override file as `prefixes.json`. Omit this option to generate the defaults. See [default CURIE bindings and a complete example](ISO20022-Namespaces.md). |
+| `--overwrite` | Replace the entire existing directory after successful validation. This deletes all its previous contents, including unrelated files. |
+| `--dry-run` | Stage and check without publishing. Add `--overwrite` to check an existing destination without changing it. |
 | `--diagnostic` | For recoverable errors, publish all seven tables, manifest, crosswalk, coverage and diagnostics with incomplete status and exit 1. Dry run suppresses publication. |
+
+## Replace an existing bundle
+
+Use `--bundle-dir` for both export and validation. The old export flag
+`--output-dir` has been removed. The CLI summary field is now `bundle_dir`.
+The Python API retains the `output_dir` keyword and accepts `overwrite=True`.
+
+By default, export refuses an existing destination. Use a dedicated bundle
+directory and keep inputs, logs and scratch files outside it. After running
+the [fixture walkthrough](ISO20022.md#inspect-and-export), you can rebuild
+the same bundle with the following commands.
+
+```ksh
+iso20022-tsv export --ecore "$models/model.ecore" \
+  --repository "$models/sample.xmi" --iso4217 "$models/currency.xml" \
+  --bundle-dir "$bundle" --overwrite
+iso20022-tsv validate --bundle-dir "$bundle"
+```
+
+Export stages the replacement beside the destination, so allow space for both
+bundles. An incomplete diagnostic export cannot replace an existing directory.
+Choose a fresh path to retain diagnostics. The exporter refuses to overwrite
+files, symbolic links, mount points and directories containing the working
+directory, home directory, inputs or configured scratch directory.
 
 ## Automation
 

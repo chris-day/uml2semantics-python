@@ -148,18 +148,27 @@ cat > "$scratch/prefixes.json" <<'JSON'
 JSON
 iso20022-tsv export --ecore "$models/model.ecore" \
   --repository "$models/sample.xmi" --iso4217 "$models/currency.xml" \
-  --namespace-prefixes "$scratch/prefixes.json" -o "$bundle"
+  --namespace-prefixes "$scratch/prefixes.json" --bundle-dir "$bundle"
 iso20022-tsv validate --bundle-dir "$bundle" --summary-format json > "$scratch/valid.json" || exit 1
 python -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["namespace_prefixes"], indent=2))' < "$scratch/valid.json"
 ```
 
 ## Check the effective bindings
 
-The validation report and `$bundle/manifest.json` both contain the merged
-`namespace_prefixes` map. The manifest also records the keys supplied in the
-JSON file under `namespace_prefix_overrides` and the binding version under
-`namespace_prefix_version`. To change a binding, export to a new bundle and
-validate it again.
+Every published bundle contains `prefixes.json`.
+
+- With `--namespace-prefixes`, export copies your file byte for byte under
+  that name. A partial file contains only the overrides you supplied.
+- Without the option, export writes all eight built-in bindings, just like
+  `iso20022-tsv default-prefixes`.
+
+The validation report and `$bundle/manifest.json` contain the complete merged
+`namespace_prefixes` map. The manifest records the supplied keys under
+`namespace_prefix_overrides` and the binding version under `namespace_prefix_version`.
+Validation checks the bundled file's SHA-256 digest and its agreement with
+the manifest. You can move the bundle without keeping the original input file.
+To change bindings or upgrade a bundle that predates `prefixes.json`, export
+to a new directory and validate again.
 
 To inspect an existing bundle without running the exporter again, set
 `bundle` to its directory and read the manifest directly.
@@ -195,12 +204,10 @@ takes a single quoted `--prefixes` argument containing semicolon-separated
 --prefixes 'iso20022=https://example.org/payments/;iso20022cd=https://example.org/payments/codes/'
 ```
 
-**Validation leaves placeholders in the command even when you supplied JSON.**
-In `uml2semantics_command_template`, replace every `<URL_HERE>` with the
-corresponding value from `namespace_prefixes`. Keep the four reserved bindings.
-Choose a separate `--ontology-iri` for `<ONTOLOGY_IRI_HERE>` to identify the
-ontology itself. This option leaves the resource namespaces unchanged.
+**Validation fills in every namespace IRI automatically.** Both the text
+command and the JSON field `uml2semantics_command_template` include all
+effective bindings, including defaults omitted from a partial file.
+Replace only `<ONTOLOGY_IRI_HERE>` with the IRI identifying the ontology itself.
 
-To apply all bindings automatically, keep the same ksh session and
-[run the generated command](ISO20022.md#run-the-generated-command).
+Keep the same ksh session and [run the generated command](ISO20022.md#run-the-generated-command).
 The walkthrough uses the current `$bundle` and writes `$bundle.ttl`.
