@@ -333,6 +333,22 @@ def _validate_model(model: Model, prefix_map: Dict[str, str], strict: bool = Fal
     missing_prefixes: set[str] = set()
     warnings: Dict[str, List[str]] = {"choice": [], "semantic": [], "annotation": []}
 
+    def _check_prefix(ident: Optional[str]):
+        if not ident or ":" not in ident:
+            return
+        prefix, local = ident.split(":", 1)
+        if prefix in prefix_map:
+            return
+        # A scheme alone is ambiguous with a CURIE. Recognise hierarchical
+        # IRIs and common non-hierarchical schemes without masking typos.
+        scheme = prefix.lower()
+        if (local.startswith("//")
+                or (scheme == "urn" and ":" in local)
+                or (scheme == "mailto" and "@" in local)
+                or (scheme in {"tag", "data"} and "," in local)):
+            return
+        missing_prefixes.add(prefix)
+
     # Duplicate / missing identifiers
     def _check_identities(items, kind: str):
         seen: Dict[str, str] = {}
@@ -347,6 +363,7 @@ def _validate_model(model: Model, prefix_map: Dict[str, str], strict: bool = Fal
                 errors.append(f"Duplicate {kind} identifier '{ident}'")
             else:
                 seen[ident] = kind
+                _check_prefix(ident)
 
     _check_identities(model.classes.values(), "Class")
     _check_identities(model.enumerations.values(), "Enumeration")
@@ -356,17 +373,15 @@ def _validate_model(model: Model, prefix_map: Dict[str, str], strict: bool = Fal
 
     class_token_to_uri, enum_token_to_uri, dt_token_to_uri = _build_token_index(model, prefix_map)
 
-    # Prefix coverage
-    def _check_prefix(token: str, context: str):
-        if ":" in token:
-            pfx = token.split(":", 1)[0]
-            if pfx != "xsd" and pfx not in prefix_map:
-                missing_prefixes.add(pfx)
+    for lit in model.enum_literals:
+        _check_prefix(lit.curie or lit.name)
 
-    for t in list(class_token_to_uri.keys()) + list(enum_token_to_uri.keys()) + list(dt_token_to_uri.keys()):
-        _check_prefix(t, "identifiers")
+    # Index keys include display names. A resolved type already has its
+    # identifier checked above, even when the reference used a name.
     for attr in model.attributes:
-        _check_prefix(attr.type_curie_or_primitive, f"attribute '{attr.name}' type")
+        target = attr.type_curie_or_primitive
+        if target not in class_token_to_uri and target not in enum_token_to_uri and target not in dt_token_to_uri:
+            _check_prefix(target)
 
     # Multiplicities
     for attr in model.attributes:

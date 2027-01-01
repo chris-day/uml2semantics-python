@@ -146,8 +146,13 @@ These do not stop execution unless `--strict` is set.
 Validation warnings (prefix): <prefixes>
 ```
 
-Fix:
-- Add the missing prefix declarations via `--prefixes`.
+Check the identifier in the `Curie` column and supply its namespace using
+`--prefixes`, for example `--prefixes 'ex=https://example.org/'`. If the CURIE
+is absent, the converter uses `Name` as the identifier and checks it too.
+
+A label such as `Scenario 10: Request` can contain a colon. When the row has
+a CURIE such as `ex:Request`, only `ex` needs a binding. This also applies
+when an attribute refers to the class by its display name.
 
 ## Unresolved choice members
 

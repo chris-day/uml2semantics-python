@@ -111,9 +111,13 @@ tables verified the following.
   comparing typed string values. These included 22,441 trace links and
   ordered membership records for all 322 explicit XOR groups.
 
-The converter reported 35 apparent undeclared prefixes. They matched the
-text before colons in 75 human-readable labels. The declared identifiers
-expanded correctly. RDFLib also warned about `anySimpleType` in its XSD
+The original conversion reported 35 apparent undeclared prefixes from
+colons in 75 human-readable labels. After the converter's prefix validation
+fix, the full bundle passed strict model validation. A separate strict CLI
+conversion of the 75 affected classes preserved every label. Removing the
+`iso20022mm` binding flagged only that missing prefix.
+
+RDFLib also warned about `anySimpleType` in its XSD
 vocabulary. The emitted base IRI was verified as
 `http://www.w3.org/2001/XMLSchema#anySimpleType`.
 
