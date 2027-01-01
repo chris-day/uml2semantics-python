@@ -1,8 +1,20 @@
 # ISO 20022 CLI and troubleshooting
 
-Run `iso20022-tsv --version` to check the exporter. Use `-h` or
-`--help` at the top level or after any subcommand. The installed entry point
-is `iso20022-tsv`. See the [how-to](ISO20022.md) for a complete ksh session.
+Run `iso20022-tsv --help` for the complete option reference, a ksh workflow
+and exit codes. Use `-h` or `--help` after a command for its inputs, outputs
+and example. Place command options, including logging flags, after the command.
+
+```ksh
+iso20022-tsv --version
+iso20022-tsv --help
+iso20022-tsv inspect --help
+iso20022-tsv default-prefixes --help
+iso20022-tsv export --help
+iso20022-tsv validate --help
+```
+
+The help examples assume the model files are in the current directory.
+See the [how-to](ISO20022.md) to run the workflow with the bundled fixture.
 
 | Command | Required arguments | Result |
 | --- | --- | --- |

@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -80,6 +81,37 @@ def test_golden(tmp_path):
     assert export(E, relocated, tmp_path / "second", iso4217=ISO) == manifest
     with pytest.raises(FileExistsError):
         export(E, X, folder, dry_run=True)
+
+
+def test_help_reference_and_workflow(tmp_path):
+    help_text = cli("--help").stdout
+    shared = {"--help", "--verbose", "--quiet", "--log-level", "--log-format",
+              "--log-file", "--summary-format"}
+    source = {"--ecore", "--repository", "--companion-resource", "--work-dir"}
+    commands = {
+        "inspect": source,
+        "export": source | {"--output-dir", "--iso4217", "--mx-repository",
+                            "--namespace-prefixes", "--dry-run", "--diagnostic"},
+        "validate": {"--bundle-dir"},
+        "default-prefixes": {"--output-file"},
+    }
+    for command, options in commands.items():
+        detail = cli(command, "--help").stdout
+        flags = re.findall(r"^  (?:-\w, )?(--[a-z0-9-]+)", detail, re.MULTILINE)
+        assert set(flags) == shared | options
+        assert all(flag in help_text for flag in options | shared)
+        assert "Exit codes" in detail
+    prefix_help = cli("default-prefixes", "-h").stdout
+    assert all(iri in prefix_help for iri in DEFAULTS.values())
+
+    # Run the displayed ksh example with fixture data under the example filenames.
+    for file, name in [(E, "ISO20022.ecore"), (X, "ISO20022_corpus_draft_v2.4.0.iso20022"),
+                       (ISO, "ISO-4217.xml")]:
+        shutil.copy(file, tmp_path / name)
+    example = help_text.split("Examples (ksh, from the model directory)\n", 1)[1].split("\n\n", 1)[0]
+    env = dict(os.environ, PATH=str(LAUNCHER.parent) + os.pathsep + os.environ["PATH"])
+    subprocess.run(["ksh", "-ec", example], cwd=tmp_path, env=env, check=True, capture_output=True)
+    assert validate(tmp_path / "bundle")["namespace_prefixes"] == DEFAULTS
 
 
 def test_commands(tmp_path):

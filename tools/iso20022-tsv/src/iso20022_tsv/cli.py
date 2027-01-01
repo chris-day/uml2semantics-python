@@ -26,46 +26,107 @@ class Formatter(logging.Formatter):
         return json.dumps(data) if self.style_name == "json" else " ".join(data.values())
 
 
+EXIT_CODES = """Exit codes
+    0  Success
+    1  Invalid data, configuration or bundle, including incomplete exports
+    2  Invalid command or arguments
+    3  File or runtime error, including an existing destination
+  130  Interrupted"""
+
+
+def option_section(title):
+    """Reuse option definitions in command parsers and the top-level reference."""
+    section = argparse.ArgumentParser(add_help=False, usage=argparse.SUPPRESS)
+    return section, section.add_argument_group(title)
+
+
 def parser():
-    root = argparse.ArgumentParser(prog="iso20022-tsv", description="Stream ISO 20022 models to TSV. "
-                                   "Use -v for progress and --summary-format json for automation.",
-                                   epilog="Example: iso20022-tsv validate --bundle-dir bundle")
+    source, group = option_section("Source files (inspect and export)")
+    group.add_argument("--ecore", type=Path, required=True, metavar="FILE",
+                       help="Required. Local ISO 20022 Ecore metamodel.")
+    group.add_argument("--repository", type=Path, required=True, metavar="FILE",
+                       help="Required. Primary ISO 20022 repository (XMI).")
+    group.add_argument("--companion-resource", type=Path, action="append", default=[], metavar="FILE",
+                       help="Resolve references to another local XMI file. Repeat for each companion.")
+    group.add_argument("--work-dir", type=Path, metavar="DIR",
+                       help="Directory for the SQLite index (default: system temporary directory).")
+
+    output, group = option_section("Export options (export only)")
+    group.add_argument("-o", "--output-dir", type=Path, required=True, metavar="DIR",
+                       help="Required. New bundle directory. Must be unused even for a dry run.")
+    group.add_argument("--mx-repository", type=Path, metavar="FILE",
+                       help="Index an MX repository to resolve explicit references.")
+    group.add_argument("--iso4217", type=Path, metavar="FILE",
+                       help="Enrich eligible currency CodeSets from ISO 4217 XML.")
+    group.add_argument("--namespace-prefixes", type=Path, metavar="FILE",
+                       help="Override namespace IRIs with UTF-8 JSON. Omitted keys keep their defaults.")
+    group.add_argument("--diagnostic", action="store_true",
+                       help="Publish an incomplete bundle on recoverable errors and exit 1.")
+    group.add_argument("--dry-run", action="store_true",
+                       help="Stage and check the export without publishing, even with --diagnostic.")
+
+    check, group = option_section("Validation (validate only)")
+    group.add_argument("--bundle-dir", required=True, type=Path, metavar="DIR",
+                       help="Required. Existing bundle with manifest.json, tables and reports.")
+
+    bindings, group = option_section("Prefix file (default-prefixes only)")
+    group.add_argument("-o", "--output-file", type=Path, required=True, metavar="FILE",
+                       help="Required. New UTF-8 JSON file in an existing directory. Never overwritten.")
+
+    common, group = option_section("Logging and summaries (all commands)")
+    level = group.add_mutually_exclusive_group()
+    level.add_argument("-v", "--verbose", action="count", help="Show INFO progress. Use -vv for DEBUG.")
+    level.add_argument("-q", "--quiet", action="store_true", help="Log only errors and critical messages.")
+    level.add_argument("--log-level", choices="DEBUG INFO WARNING ERROR CRITICAL".split(), metavar="LEVEL",
+                       help="Choose DEBUG, INFO, WARNING (default), ERROR or CRITICAL instead of -v or -q.")
+    group.add_argument("--log-format", choices=["text", "json"], default="text",
+                       help="Logs on stderr (default: text). JSON writes one event per line.")
+    group.add_argument("--log-file", type=Path, metavar="FILE",
+                       help="Also append logs to a UTF-8 file separate from inputs and outputs.")
+    group.add_argument("--summary-format", choices=["text", "json"], default="text",
+                       help="Summary on stdout (default: text). JSON writes one document.")
+
+    model = "--ecore ISO20022.ecore \\\n    --repository ISO20022_corpus_draft_v2.4.0.iso20022"
+    examples = {
+        "inspect": f"iso20022-tsv inspect {model}",
+        "default-prefixes": "iso20022-tsv default-prefixes -o prefixes.json",
+        "export": f"iso20022-tsv export {model} \\\n    --iso4217 ISO-4217.xml --namespace-prefixes prefixes.json -o bundle -v",
+        "validate": "iso20022-tsv validate --bundle-dir bundle --summary-format json",
+    }
+    notes = {
+        "inspect": "Reports object, class, feature, ID and reference counts and up to eight\n"
+                   "diagnostic samples. Supply referenced files locally. No bundle is written.",
+        "default-prefixes": "No model files are needed. Pass the resulting file to export with\n"
+                            "--namespace-prefixes. The xsd, rdf, rdfs and owl bindings are fixed.\n\n"
+                            + "\n".join(f"  {key:<12} {iri}" for key, iri in DEFAULTS.items()),
+        "export": "Strict mode publishes only after successful validation. The bundle contains\n"
+                  "class.tsv, attribute.tsv, enumeration.tsv, enumerationIndividuals.tsv,\n"
+                  "datatypes.tsv, annotationProperties.tsv, annotations.tsv, manifest.json,\n"
+                  "coverage.json, crosswalk.tsv and diagnostics.jsonl.",
+        "validate": "Checks hashes, rows, references, multiplicities and choices. Success prints\n"
+                    "namespace_prefixes and a ksh command template. Replace each <URL_HERE>\n"
+                    "with its namespace IRI and set <ONTOLOGY_IRI_HERE> before running it.\n"
+                    "Validation does not run UML2Semantics.",
+    }
+    root = argparse.ArgumentParser(
+        prog="iso20022-tsv", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Inspect ISO 20022 repositories and prepare TSV bundles for UML2Semantics.\n"
+                    "Use iso20022-tsv COMMAND --help for details. Put command options after COMMAND.")
     root.add_argument("--version", action="version", version=VERSION)
-    sub = root.add_subparsers(dest="action", required=True)
-    source = "--ecore ISO20022.ecore --repository model.xmi"
-    for action, description, example in [
-        ("export", "Publish a new seven-table bundle after strict validation.", source + " -o bundle"),
-        ("inspect", "Report source inventory and diagnostics without publishing files.", source),
-        ("validate", "Check an existing bundle and print a ksh converter template.", "--bundle-dir bundle"),
-        ("default-prefixes", "Write the built-in namespace bindings as JSON for export --namespace-prefixes.",
-         "-o prefixes.json"),
+    sub = root.add_subparsers(title="Commands", dest="action", required=True, metavar="COMMAND")
+    for action, description, sections in [
+        ("inspect", "Check repository contents and references without exporting.", [source]),
+        ("default-prefixes", "Write the eight default namespace bindings as JSON.", [bindings]),
+        ("export", "Create a validated seven-table TSV bundle and audit reports.", [source, output]),
+        ("validate", "Check a bundle and print a ksh conversion template.", [check]),
     ]:
-        p = sub.add_parser(action, help=description, description=description,
-                           epilog=f"Example: iso20022-tsv {action} {example}")
-        if action == "default-prefixes":
-            p.add_argument("-o", "--output-file", type=Path, required=True,
-                           help="new JSON file in an existing directory (never overwritten)")
-        elif action == "validate":
-            p.add_argument("--bundle-dir", required=True, type=Path, help="existing bundle")
-        else:
-            p.add_argument("--ecore", required=True, type=Path, help="ISO 20022 metamodel")
-            p.add_argument("--repository", required=True, type=Path, help="primary XMI resource")
-            p.add_argument("--companion-resource", type=Path, action="append", default=[], help="additional XMI (repeatable)")
-            p.add_argument("--work-dir", type=Path, help="SQLite scratch directory (system temporary directory)")
-        if action == "export":
-            p.add_argument("-o", "--output-dir", type=Path, required=True, help="unused destination")
-            p.add_argument("--mx-repository", type=Path, help="additional MX XMI resource")
-            p.add_argument("--iso4217", type=Path, help="optional currency XML table")
-            p.add_argument("--namespace-prefixes", type=Path, help="JSON overrides for ISO namespaces")
-            p.add_argument("--diagnostic", action="store_true", help="publish recoverable failures as incomplete")
-            p.add_argument("--dry-run", action="store_true", help="check without publishing")
-        group = p.add_mutually_exclusive_group()
-        group.add_argument("-v", "--verbose", action="count", help="INFO, repeat for DEBUG")
-        group.add_argument("-q", "--quiet", action="store_true", help="errors only")
-        group.add_argument("--log-level", choices="DEBUG INFO WARNING ERROR CRITICAL".split(), help="default WARNING")
-        p.add_argument("--log-format", choices=["text", "json"], default="text", help="stderr format (text)")
-        p.add_argument("--log-file", type=Path, help="also append logs to file")
-        p.add_argument("--summary-format", choices=["text", "json"], default="text", help="stdout format (text)")
+        sub.add_parser(action, help=description, description=description, parents=[*sections, common],
+                       formatter_class=argparse.RawDescriptionHelpFormatter,
+                       epilog=f"{notes[action]}\n\nExample\n  {examples[action]}\n\n{EXIT_CODES}")
+    workflow = "Examples (ksh, from the model directory)\n  " + "\n  ".join(examples.values())
+    sections = (source, bindings, output, check, common)
+    reference = [section.format_help().strip() for section in sections]
+    root.epilog = "\n\n".join([workflow, *reference, EXIT_CODES])
     return root
 
 
